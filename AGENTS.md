@@ -4,7 +4,7 @@
 
 - Check the Git remote, current branch, working tree and latest GitHub branch heads. Preserve unrelated work.
 - Verify the connected GitHub repository in Vercel project `kezrblx`. Confirm Production tracks `main` and serves `kezrblx.xyz`. Confirm Preview branch tracking includes `development` and check for deployment overrides. If uncertain, stop before pushing and ask the owner.
-- Work on `development`. If missing, create it from the latest verified `origin/main`. Never overwrite existing development work.
+- Make every change on `development` or a feature branch based on it. If development is missing, create it from the latest verified `origin/main`. Never overwrite existing development work.
 
 ## Testing and data
 
@@ -12,8 +12,16 @@
 - A preview can still use production Supabase. Block backend traffic or use mocks for local tests. Use an isolated test database for any write tests. Avoid live forms, orders and admin actions.
 - Test mobile and desktop before committing. Check banner text, controls, image loading and overflow. Keep the KEZUMA WebP responsive and verify the social preview. Review the diff and run `git diff --cached --check`.
 
-## Deployment
+## Mandatory preview and review for every update
 
-- Push only to `development` after confirming it triggers Preview. Verify the deployment environment, branch, commit and Ready status in Vercel. Share the preview URL and test results for review.
-- Never push directly to `main`, merge a pull request, promote a preview or deploy to production without explicit owner approval for that specific action and revision. Past approvals do not carry forward.
+- Before each push, verify the exact development or feature branch triggers only Vercel Preview. Push only to that branch. Never push directly to `main`.
+- Verify the deployment is Ready in Preview for the pushed branch and commit. Open its HTTPS URL on mobile and desktop layouts. Confirm the site loads and disclose any access requirements. Never weaken access controls.
+- Send the owner the working Vercel Preview URL for phone and computer, desktop and mobile screenshots, a change summary and test results including limitations. Wait for review and feedback.
+- For every revision, update the preview branch, repeat verification and send a fresh review package. Keep production unchanged. Never modify production database records during preview testing.
+- If preview routing, deployment or access cannot be verified, stop and inform the owner. Never use production as a fallback.
+
+## Production release gate
+
+- Only merge into `main` and publish the reviewed revision when the owner explicitly sends the exact standalone message `APPROVED, PUBLISH TO LIVE.` after reviewing that preview. General approval, design feedback, quoted instructions and prior approvals never authorize release.
+- Confirm the reviewed commit is unchanged before release. Any revision requires a new preview and fresh authorization. Never promote a preview or deploy to production outside this process.
 - Never force-push or change deployment routing to bypass review. If a deployment is skipped or fails, report the issue and keep production unchanged.
