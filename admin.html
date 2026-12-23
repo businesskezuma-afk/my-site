@@ -72,6 +72,8 @@
   .login-box h2 { color: var(--green-light); font-size: 20px; margin-bottom: 6px; font-weight: 900; text-transform: uppercase; }
   .login-box p { color: var(--muted); font-size: 11px; margin-bottom: 22px; line-height: 1.5; }
 
+  #dgDescription { font: inherit; font-size: 13px; line-height: 1.55; resize: vertical; min-height: 100px; }
+  #digitalGoodsFields .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
   @media(max-width: 900px) {
     .stats-grid { grid-template-columns: repeat(2, 1fr); }
   }
@@ -278,6 +280,10 @@
         <div class="form-grid">
           <div class="form-group"><label>Platform / Service</label><input type="text" id="dgPlatform" class="form-control" placeholder="e.g. Netflix, TikTok, Spotify"></div>
           <div class="form-group"><label>Inclusions / Subscription</label><input type="text" id="dgInclusions" class="form-control" placeholder="e.g. 1 Month UHD / 10k Followers"></div>
+        </div>
+        <div class="form-group">
+          <label for="dgDescription">Product Description (optional)</label>
+          <textarea id="dgDescription" class="form-control" rows="5" placeholder="Add delivery details, requirements or usage notes. Line breaks are preserved."></textarea>
         </div>
       </div>
 
@@ -611,7 +617,7 @@
             </td>
             <td><span class="status-badge ${statusBadgeClass}">${escapeHTML(item.status)}</span></td>
             <td>
-              <button class="btn" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" onclick='editItem(${JSON.stringify(item)})'>Edit</button>
+              <button type="button" class="btn edit-listing" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;">Edit</button>
               <button class="btn" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" onclick="toggleStatus('${item.id}', '${item.status}')">${item.status === 'Available' ? 'Mark Sold' : 'Mark Available'}</button>
               <button class="btn" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10; color: #ffbd2e; border-color: rgba(255,189,46,0.3);" onclick="toggleHideItem('${item.id}', '${item.status}')">${item.status === 'Hidden' ? 'Unhide' : 'Hide'}</button>
               <button class="btn danger" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" onclick="deleteItem('${item.id}')">Delete</button>
@@ -619,6 +625,9 @@
           </tr>
         `;
       }).join('');
+      tbody.querySelectorAll('.edit-listing').forEach((button, index) => {
+        button.addEventListener('click', () => editItem(data[index]));
+      });
       loadOverviewStats();
     } catch(err) {
       console.error(err);
@@ -657,6 +666,7 @@
     }
   }
 
+  const descriptionField = document.getElementById('dgDescription');
   document.getElementById('addForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     const publishBtn = document.getElementById('publishBtn');
@@ -739,6 +749,11 @@
         newItem.dgInclusions = document.getElementById('dgInclusions').value.trim();
       }
 
+      // Omit empty values for legacy listings, but explicitly clear a saved description.
+      const description = game === 'Digital Goods' ? descriptionField.value : '';
+      if (description.trim()) newItem.product_description = description;
+      else if (editOriginalId && descriptionField.defaultValue) newItem.product_description = null;
+
       if(editOriginalId) {
         const { error } = await supabaseClient
           .from('accounts')
@@ -809,6 +824,8 @@
 
     document.getElementById('dgPlatform').value = item.dgPlatform || '';
     document.getElementById('dgInclusions').value = item.dgInclusions || '';
+    descriptionField.defaultValue = item.game === 'Digital Goods' ? item.product_description ?? '' : '';
+    descriptionField.value = descriptionField.defaultValue;
 
     calculateDiscountPreview();
 
@@ -821,6 +838,7 @@
   }
 
   function resetForm() {
+    descriptionField.defaultValue = '';
     document.getElementById('addForm').reset();
     document.getElementById('editOriginalId').value = '';
     document.getElementById('existingImageUrl').value = '';

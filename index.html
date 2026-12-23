@@ -234,6 +234,24 @@
   .details-box { margin-bottom: 14px; }
   .detail-row { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 11px; }
   .detail-label { color: var(--muted); }
+  .product-description { margin-top: 14px; }
+  .product-description h3 { margin: 0 0 6px; font-size: 11px; color: var(--green-light); text-transform: uppercase; }
+  .product-description p {
+    margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px;
+    line-height: 1.55; color: var(--text); max-height: min(32vh, 260px); overflow-y: auto;
+    scrollbar-color: var(--green) var(--surface); scrollbar-width: thin;
+  }
+  #checkoutModal.digital-checkout { z-index: 10001; }
+  #checkoutModal.digital-checkout ~ #imageModal { z-index: 10002; }
+  #checkoutModal.digital-checkout .modal-box { max-height: calc(100dvh - 40px); overflow-y: auto; }
+  .digital-checkout #checkoutModalGrid > div { min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 760px) {
+    #checkoutModal.digital-checkout { padding: 10px; }
+    #checkoutModal.digital-checkout .modal-box { padding: 44px 14px 16px; max-height: calc(100dvh - 20px); }
+    .digital-checkout .modal-close { top: 6px; right: 12px; }
+    .digital-checkout #checkoutModalGrid { grid-template-columns: minmax(0, 1fr) !important; }
+    .digital-checkout .checkout-tab-btn { min-width: 0; }
+  }
   .detail-value { color: var(--text); text-align: right; font-weight: 700; word-break: break-all; }
 
   .price-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 11px; margin-bottom: 12px; margin-top: auto; }
@@ -1690,14 +1708,33 @@
       <div class="details-box" style="margin-bottom: 0;">${detailsHtml}</div>
     `;
 
+    const isDigital = game === "digital goods";
+    document.getElementById("checkoutModal").classList.toggle("digital-checkout", isDigital);
+    if (isDigital && account.product_description?.trim()) {
+      const section = document.createElement("section");
+      section.className = "product-description";
+      const title = document.createElement("h3");
+      title.textContent = "Product Description";
+      const body = document.createElement("p");
+      body.textContent = account.product_description;
+      body.tabIndex = 0;
+      section.append(title, body);
+      previewContainer.append(section);
+    }
+
     document.getElementById("onSiteOrderForm").reset();
     document.getElementById("modeOnSite").style.display = "block";
     document.getElementById("modeFb").style.display = "none";
     document.getElementById("orderSuccessView").style.display = "none";
     document.getElementById("checkoutModal").style.display = "flex";
+    if (isDigital) previewContainer.closest(".modal-box").scrollTop = 0;
   }
 
-  function closeCheckoutModal() { document.getElementById("checkoutModal").style.display = "none"; }
+  function closeCheckoutModal() {
+    const modal = document.getElementById("checkoutModal");
+    modal.style.display = "none";
+    modal.classList.remove("digital-checkout");
+  }
 
   function switchCheckoutMode(mode) {
     const tabOnSite = document.getElementById("tabOnSite");
