@@ -83,6 +83,7 @@
 
   .empty-chat { text-align: center; color: var(--muted); margin: auto; font-size: 13px; font-weight: bold; }
 </style>
+<link rel="stylesheet" href="support.css">
 </head>
 <body>
 
@@ -110,19 +111,23 @@
       <div class="empty-chat">No conversation selected. Click on the list on the left to start chatting.</div>
     </div>
 
-    <div class="chat-input-area" id="chatInputArea" style="display: none;">
-      <input type="text" id="adminReplyInput" class="form-control" placeholder="Type Order Code (e.g. ORD-XXXXXX) or reply..." onkeydown="if(event.key==='Enter') sendAdminMessage()">
-      <button class="btn" onclick="sendAdminMessage()">Send</button>
+    <div class="support-status"><span id="supportNotice" role="status"></span><button id="supportRetry" hidden>Retry</button></div>
+    <div id="staffActions" class="support-tools" hidden><button id="askHuman">Take over</button><button id="archiveChat">Archive</button></div>
+    <div class="chat-input-area" id="chatInputArea" style="display:none">
+      <input id="adminReplyInput" class="form-control" aria-label="Reply" placeholder="Reply as support…">
+      <button class="btn" id="supportSend">Send</button>
     </div>
   </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/api/browser-config"></script>
+<script src="marketplace-client.js"></script>
 <script>
   const { createClient } = supabase;
   const supabaseUrl = 'https://ytrtivbepvpjbgdtuqrt.supabase.co';
   const supabaseKey = 'sb_publishable_qWOJctjWQouOqSzjek73pw_FYz7MbyS';
-  const supabaseClient = createClient(supabaseUrl, supabaseKey);
+  const supabaseClient = marketplaceClient(createClient, supabaseUrl, supabaseKey);
 
   // SECURITY CHECK: I-verify ang Supabase Auth session ng admin
   async function checkAdminSession() {
@@ -133,233 +138,7 @@
   }
   checkAdminSession();
 
-  let activeConvId = null;
-  let activeCustName = '';
-
-  async function loadConversations() {
-    const { data, error } = await supabaseClient.from('conversations').select('*').order('updated_at', { ascending: false });
-    if(error) {
-      console.error("Error loading conversations:", error);
-      return;
-    }
-    
-    const listEl = document.getElementById('conversationsList');
-    if(!data || data.length === 0) {
-      listEl.innerHTML = `<div style="padding: 20px; text-align: center; color: var(--muted); font-size: 12px;">No active conversations.</div>`;
-      document.getElementById('convCount').textContent = '0';
-      return;
-    }
-
-    document.getElementById('convCount').textContent = data.length;
-    const now = new Date();
-
-    listEl.innerHTML = data.map(c => {
-      const updatedAt = new Date(c.updated_at);
-      const diffMinutes = (now - updatedAt) / (1000 * 60);
-      const isInactive = diffMinutes > 10;
-      const statusText = isInactive ? 'Inactive' : 'Active';
-      const statusClass = isInactive ? 'inactive' : 'active';
-
-      let previewText = c.last_message || 'No message';
-      if (previewText.includes('chat-order-card')) {
-        previewText = '📦 [Order Status Update / Card]';
-      }
-
-      return `
-        <div class="conv-item ${activeConvId === c.id ? 'active' : ''}" onclick="selectConversation('${c.id}', '${escapeHTML(c.customer_name || 'Customer')}')">
-          <div class="conv-item-top">
-            <div class="conv-name">${escapeHTML(c.customer_name || 'Customer')}</div>
-            <span class="status-badge ${statusClass}">${statusText}</span>
-          </div>
-          <div class="conv-preview">${escapeHTML(previewText)}</div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  function selectConversation(convId, custName) {
-    activeConvId = convId;
-    activeCustName = custName;
-    document.getElementById('chatInputArea').style.display = 'flex';
-    document.getElementById('chatHeaderTitle').innerHTML = `
-      <div>Conversation with: <span style="color:var(--green-light); margin-left: 5px;">${custName}</span> <span style="font-size:10px; color:var(--muted); font-weight:normal; margin-left:10px;">ID: ${convId}</span></div>
-      <button class="delete-conv-btn" onclick="deleteConversation('${convId}')">🗑️ Delete Conversation</button>
-    `;
-    loadMessages();
-    loadConversations();
-  }
-
-  async function deleteConversation(convId) {
-    if(!confirm("Are you sure you want to delete this conversation and all its messages?")) return;
-
-    await supabaseClient.from('messages').delete().eq('conversation_id', convId);
-    const { error } = await supabaseClient.from('conversations').delete().eq('id', convId);
-
-    if(error) {
-      alert("Error deleting conversation: " + error.message);
-      return;
-    }
-
-    if(activeConvId === convId) {
-      activeConvId = null;
-      activeCustName = '';
-      document.getElementById('chatInputArea').style.display = 'none';
-      document.getElementById('chatHeaderTitle').innerHTML = 'Select a conversation on the left';
-      document.getElementById('chatMessagesArea').innerHTML = `<div class="empty-chat">No conversation selected. Click on the list on the left to start chatting.</div>`;
-    }
-
-    loadConversations();
-  }
-
-  async function loadMessages() {
-    if(!activeConvId) return;
-    const { data, error } = await supabaseClient.from('messages').select('*').eq('conversation_id', activeConvId).order('created_at', { ascending: true });
-    if(error) {
-      console.error("Error loading messages:", error);
-      return;
-    }
-
-    const area = document.getElementById('chatMessagesArea');
-    if(!data || data.length === 0) {
-      area.innerHTML = `<div class="empty-chat">No messages in this conversation yet.</div>`;
-      return;
-    }
-
-    area.innerHTML = data.map(m => {
-      const isHtmlCard = m.message && (m.message.includes('chat-order-card') || m.message.includes('<div'));
-      
-      if (isHtmlCard) {
-        return `
-          <div style="align-self: ${m.sender === 'admin' ? 'flex-end' : 'flex-start'}; width: 100%; margin-bottom: 4px; display: flex; justify-content: ${m.sender === 'admin' ? 'flex-end' : 'flex-start'};">
-            ${m.message}
-          </div>
-        `;
-      }
-
-      return `
-        <div class="msg-bubble ${m.sender === 'admin' ? 'admin' : 'customer'}">
-          <span class="msg-sender">${m.sender === 'admin' ? 'Admin' : activeCustName}</span>
-          ${escapeHTML(m.message)}
-        </div>
-      `;
-    }).join('');
-    area.scrollTop = area.scrollHeight;
-  }
-
-  async function sendAdminMessage() {
-    const input = document.getElementById('adminReplyInput');
-    const msg = input.value.trim();
-    if(!msg || !activeConvId) return;
-
-    let finalMessageContent = msg;
-    const cleanText = msg.trim().toUpperCase();
-
-    if (cleanText.startsWith("ORD-")) {
-      const { data: orderData } = await supabaseClient
-        .from('orders')
-        .select('*')
-        .eq('order_id', cleanText)
-        .maybeSingle();
-
-      if (orderData) {
-        const { data: accData } = await supabaseClient
-          .from('accounts')
-          .select('*')
-          .eq('id', orderData.item_id)
-          .maybeSingle();
-
-        let orderStatusLabel = "Ready for verification";
-        let statusDetailColor = "#00e676";
-        if (orderData.status === 'Completed') {
-          orderStatusLabel = "Successfully Delivered!";
-        } else if (orderData.status === 'Cancelled') {
-          orderStatusLabel = "Order Cancelled";
-          statusDetailColor = "#ff5f56";
-        }
-
-        let accountDetailsHtml = "";
-        if (accData) {
-          accountDetailsHtml = `
-            <div class="chat-account-details-box">
-              <b>📦 ITEM / ACCOUNT DETAILS:</b><br>
-              • Username/Info: <b>${escapeHTML(accData.account || accData.dgPlatform || 'N/A')}</b><br>
-              • Status: <span style="color:${statusDetailColor};">${orderStatusLabel}</span><br>
-            </div>
-          `;
-        } else {
-          accountDetailsHtml = `
-            <div class="chat-account-details-box">
-              • Item ID: <b>${escapeHTML(orderData.item_id)}</b><br>
-              • Status: <span style="color:${statusDetailColor};">${orderStatusLabel}</span>
-            </div>
-          `;
-        }
-
-        let statusColor = "#ffbd2e";
-        if(orderData.status === 'Completed') statusColor = "#00e676";
-        if(orderData.status === 'Cancelled') statusColor = "#ff5f56";
-
-        finalMessageContent = `
-          <div class="chat-order-card">
-            <div class="chat-order-header">
-              <span class="chat-order-title">🛒 ORDER VERIFIED</span>
-              <span class="chat-order-code">${escapeHTML(orderData.order_id)}</span>
-            </div>
-            <div class="chat-order-row"><span class="chat-order-label">Buyer Name:</span> <span class="chat-order-val">${escapeHTML(orderData.customer_name)}</span></div>
-            <div class="chat-order-row"><span class="chat-order-label">Game/Item:</span> <span class="chat-order-val">${escapeHTML(orderData.game)}</span></div>
-            <div class="chat-order-row"><span class="chat-order-label">Price:</span> <span class="chat-order-val" style="color:var(--green-light);">${escapeHTML(orderData.price)}</span></div>
-            <div class="chat-order-row"><span class="chat-order-label">Payment:</span> <span class="chat-order-val">${escapeHTML(orderData.payment_method)}</span></div>
-            <div class="chat-order-row"><span class="chat-order-label">Status:</span> <span class="chat-order-val" style="color:${statusColor};">${escapeHTML(orderData.status)}</span></div>
-            ${accountDetailsHtml}
-          </div>
-        `;
-      }
-    }
-
-    const { error: msgError } = await supabaseClient.from('messages').insert([{
-      conversation_id: activeConvId,
-      sender: 'admin',
-      message: finalMessageContent
-    }]);
-
-    if(msgError) {
-      alert("Error sending message: " + msgError.message);
-      return;
-    }
-
-    await supabaseClient.from('conversations').update({
-      last_message: cleanText.startsWith("ORD-") ? `Admin Sent Order: ${cleanText}` : 'Admin: ' + msg,
-      updated_at: new Date()
-    }).eq('id', activeConvId);
-
-    input.value = '';
-    loadMessages();
-    loadConversations();
-  }
-
-  function escapeHTML(value){
-    return String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
-  }
-
-  loadConversations();
-
-  supabaseClient
-    .channel('admin-live-chat')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => {
-      loadConversations();
-    })
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
-      loadConversations();
-      if(activeConvId && payload.new.conversation_id === activeConvId) {
-        loadMessages();
-      }
-    })
-    .subscribe();
-
-  setInterval(() => {
-    loadConversations();
-    if(activeConvId) loadMessages();
-  }, 4000);
 </script>
+<script src="support-client.js"></script>
 </body>
 </html>

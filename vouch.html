@@ -126,11 +126,14 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/api/browser-config"></script>
+<script src="marketplace-client.js"></script>
+<script src="support-client.js"></script>
 <script>
   const { createClient } = supabase;
   const supabaseUrl = 'https://ytrtivbepvpjbgdtuqrt.supabase.co';
   const supabaseKey = 'sb_publishable_qWOJctjWQouOqSzjek73pw_FYz7MbyS';
-  const supabaseClient = createClient(supabaseUrl, supabaseKey);
+  const supabaseClient = marketplaceClient(createClient, supabaseUrl, supabaseKey);
 
   let verifiedOrderData = null;
 
@@ -159,16 +162,15 @@
     }
 
     try {
-      const { data: orderData, error: orderError } = await supabaseClient
-        .from('orders')
-        .select('*')
-        .eq('order_id', val)
-        .single();
-
-      if(orderError || !orderData) {
+      verifiedOrderData = null;
+      if (!/^ORD-[A-Z0-9]{6,32}$/.test(val)) { box.style.display='none'; return; }
+      const orders = await Support.call({op:'history'});
+      if (document.getElementById('vouchOrderCode').value.trim().toUpperCase() !== val) return;
+      const orderData = orders.find(order => order.order_id === val);
+      if (!orderData) {
         box.style.display = 'block';
         box.style.color = '#ff5f56';
-        box.textContent = '❌ No order found with this code.';
+        box.textContent = '❌ Use the original checkout browser or contact support.';
         verifiedOrderData = null;
         return;
       }
@@ -206,7 +208,8 @@
         }
       }
     } catch(err) {
-      box.style.display = 'none';
+      box.style.display = 'block';
+      box.textContent = err.message;
       verifiedOrderData = null;
     }
   }

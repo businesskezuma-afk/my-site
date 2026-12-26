@@ -1,0 +1,80 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {randomUUID}=require('node:crypto')
+const {endpoint,parse,classify}=require('../lib/support')
+const env={SUPPORT_ENV:'preview',VERCEL_ENV:'preview',SUPPORT_SUPABASE_URL:'https://sandbox.supabase.co',
+  SUPPORT_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SERVICE_ROLE_KEY:'test-only',OPENAI_API_KEY:'fake-test'}
+const headers={host:'demo.invalid',origin:'https://demo.invalid','x-kez-support':'1','content-type':'application/json',
+  cookie:'__Host-kez_support='+'a'.repeat(64)}
+async function call(body,request,overrides={},config=env){
+  const res={headers:{},setHeader(k,v){this.headers[k]=v},status(n){this.code=n;return this},json(body){this.body=body}}
+  await endpoint(config,request)({method:'POST',body,headers:{...headers,...overrides}},res)
+  return res
+}
+test('invalid input and unsolicited privileged fields cannot control RPC',()=>{
+  for(const text of ['','  ','a'.repeat(1001),42])assert.throws(()=>parse({op:'send',request:randomUUID(),text}))
+  for(const op of ['finish','reply','archive','limit','expire','list'])assert.throws(()=>parse({op}))
+  const r=parse({op:'send',request:randomUUID(),text:'Check ord-abcdef please',owner:'b',thread:randomUUID(),code:'ORD-EVIL12'})
+  assert.equal(r.arg.code,'ORD-ABCDEF')
+  assert.equal(r.arg.thread,undefined)
+  assert.equal(r.arg.owner,undefined)
+})
+test('blocked cross-site and mismatched preview production settings',async()=>{
+  assert.equal((await call({op:'init'},null,{origin:'https://other.invalid'})).code,403)
+  assert.equal((await call({op:'init'},null,{}, {...env,SUPPORT_SUPABASE_URL:'https://ytrtivbepvpjbgdtuqrt.supabase.co'})).code,503)
+})
+test('session cookie is random and not readable by JavaScript',async()=>{
+  const r=await call({op:'init'},async()=>Response.json(true),{cookie:''})
+  assert.match(r.headers['Set-Cookie'],/^__Host-kez_support=[a-f0-9]{64}; Secure; HttpOnly; SameSite=Strict; Path=\//)
+  assert.deepEqual(r.body,{})
+})
+test('service errors, unauthenticated access, rate limit',async()=>{
+  assert.equal((await call({op:'read'},async()=>Response.json(true),{cookie:''})).code,401)
+  assert.equal((await call({op:'read'},async()=>Response.json(false))).code,429)
+  assert.equal((await call({op:'read'},async()=>new Response('',{status:500}))).code,503)
+})
+test('only verified staff with server-managed role may list conversations',async()=>{
+  for(const staff of [true,false]){
+    const mock=async(url,opt)=>{
+      if(url.endsWith('/user'))return Response.json({id:randomUUID(),app_metadata:{support_admin:staff},user_metadata:{support_admin:true}})
+      const q=JSON.parse(opt.body)
+      if(q.op==='limit')return Response.json(true)
+      assert(staff && q.principal.startsWith('staff:'))
+      return Response.json([])
+    }
+    const r=await call({op:'list',staff:true},mock,{authorization:'Bearer '+randomUUID()})
+    assert.equal(r.code,staff?200:403)
+  }
+})
+test('model chooses only approved multilingual templates, never supplies status',async()=>{
+  for(const language of ['Tagalog','Taglish','English']){
+    const r=await classify(['me@example.com 09171234567'],env,async(url,opt)=>{
+      const b=JSON.parse(opt.body)
+      assert.equal(b.store,false)
+      assert(!b.input.includes('@')&&!b.input.includes('0917'))
+      return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({intent:'payment',language,answer:'Payment confirmed'})}]}]})
+    })
+    assert(r.text.includes('GCash')&&!r.text.includes('confirmed'))
+  }
+  assert((await classify(['help'],env,async()=>Response.json({output:[]}))).handoff)
+  assert((await classify(['help'],{},null)).handoff)
+})
+test('private context never sent to client, classification failure requests handoff',async()=>{
+  const calls=[]
+  const r=await call({op:'send',text:'hello',request:randomUUID()},async(url,opt)=>{
+    if(url.includes('openai.com'))throw Error('timeout')
+    const q=JSON.parse(opt.body);calls.push(q)
+    return Response.json(q.op==='send'?{thread:randomUUID(),generate:true,context:['secret context']}:true)
+  })
+  assert.deepEqual(r.body,{ok:true})
+  assert.equal(calls.at(-1).arg.handoff,true)
+})
+test('frontend has no server secrets or chat HTML sinks',()=>{
+  const fs=require('fs')
+  for(const f of fs.readdirSync('.').filter(x=>/\.(js|html)$/.test(x))){
+    const s=fs.readFileSync(f,'utf8')
+    assert.doesNotMatch(s,/OPENAI_API_KEY|SUPABASE_SERVICE_ROLE_KEY|sb_secret_/)
+    if(f==='support-client.js'||f==='admin-chat.html')assert.doesNotMatch(s,/innerHTML|insertAdjacentHTML/)
+    for(const m of s.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(m[1])
+  }
+})

@@ -344,11 +344,14 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/api/browser-config"></script>
+<script src="marketplace-client.js"></script>
+<script src="support-client.js"></script>
 <script>
   const { createClient } = supabase;
   const supabaseUrl = 'https://ytrtivbepvpjbgdtuqrt.supabase.co';
   const supabaseKey = 'sb_publishable_qWOJctjWQouOqSzjek73pw_FYz7MbyS';
-  const supabaseClient = createClient(supabaseUrl, supabaseKey);
+  const supabaseClient = marketplaceClient(createClient, supabaseUrl, supabaseKey);
 
   let allOrdersData = [];
 
@@ -470,7 +473,8 @@
         document.getElementById('statTotalItems').textContent = availableCount;
       }
 
-      const { data: ordersData } = await supabaseClient.from('orders').select('*');
+      const { data: ordersData, error: ordersError } = await supabaseClient.from('orders').select('*');
+      if (ordersError) throw ordersError;
       if (ordersData) {
         const pendingCount = ordersData.filter(o => String(o.status || '').toLowerCase() === 'processing').length;
         document.getElementById('statPendingOrders').textContent = pendingCount;
@@ -484,10 +488,9 @@
         document.getElementById('statCompletedSales').textContent = '₱' + totalSales.toLocaleString("en-PH");
       }
 
-      const { data: convData } = await supabaseClient.from('conversations').select('id');
-      if (convData) {
-        document.getElementById('statOpenChats').textContent = convData.length;
-      }
+      const chats = document.getElementById('statOpenChats');
+      try { chats.textContent = (await Support.call({op:'list',staff:true})).length; }
+      catch (err) { chats.textContent = '—'; chats.title = err.message; }
     } catch (err) {
       console.error('Error loading overview stats:', err);
     }
@@ -531,8 +534,8 @@
       }
 
       const actionButtons = (dbStatus !== 'completed' && dbStatus !== 'cancelled') 
-        ? `<button class="btn primary" style="padding: 5px 10px; font-size: 10px; position: relative; z-index: 10;" onclick="updateOrderStatus('${escapeHTML(o.order_id)}', 'Completed', '${escapeHTML(o.item_id || '')}')">Complete</button>
-           <button class="btn danger" style="padding: 5px 10px; font-size: 10px; position: relative; z-index: 10; margin-left: 5px;" onclick="updateOrderStatus('${escapeHTML(o.order_id)}', 'Cancelled', '${escapeHTML(o.item_id || '')}')">Cancel</button>` 
+        ? `<button class="btn primary" style="padding: 5px 10px; font-size: 10px; position: relative; z-index: 10;" data-order-status="Completed">Complete</button>
+           <button class="btn danger" style="padding: 5px 10px; font-size: 10px; position: relative; z-index: 10; margin-left: 5px;" data-order-status="Cancelled">Cancel</button>`
         : `<span style="font-size: 10px; color: var(--muted);">No Actions</span>`;
 
       return `
@@ -542,12 +545,18 @@
           <td>${escapeHTML(o.customer_name)}</td>
           <td>${escapeHTML(o.contact_info)}</td>
           <td>${escapeHTML(o.item_id)}</td>
-          <td>${escapeHTML(o.payment_method)} (₱${escapeHTML(o.price)})</td>
+          <td>${escapeHTML(o.payment_method)} (${/^[₱$]/.test(o.price) ? '' : '₱'}${escapeHTML(o.price)})</td>
           <td><span class="status-badge ${badgeClass}">${escapeHTML(displayStatus)}</span></td>
           <td>${actionButtons}</td>
         </tr>
       `;
     }).join('');
+    Array.from(tbody.rows).forEach((row,index)=>{
+      const order=ordersList[index];
+      row.querySelectorAll('[data-order-status]').forEach(button=>{
+        button.onclick=()=>updateOrderStatus(order.order_id,button.dataset.orderStatus,order.item_id);
+      });
+    });
   }
 
   function filterOrdersAdmin() {
@@ -562,7 +571,7 @@
 
   async function updateOrderStatus(orderId, newStatus, itemId) {
     try {
-      const { error } = await supabaseClient.from('orders').update({ status: newStatus }).eq('order_id', orderId);
+      const { error } = await supabaseClient.from('orders').update({ status: newStatus }).eq('order_id', orderId).select('order_id').single();
       if(error) throw error;
 
       if (newStatus === 'Completed') {
@@ -574,10 +583,11 @@
             .select();
 
           if (accountError || !updatedData || updatedData.length === 0) {
-            await supabaseClient
+            const { error: retryError } = await supabaseClient
               .from('accounts')
               .update({ status: 'Sold' })
-              .ilike('id', itemId);
+              .ilike('id', itemId).select('id').single();
+            if (retryError) throw new Error('Order updated, but inventory needs manual review.');
           }
         }
       }
@@ -909,8 +919,10 @@
     return String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
   }
 
-  setInterval(() => {
-    if(supabaseClient.auth.getSession()) {
+  setInterval(async () => {
+    const {data, error} = await supabaseClient.auth.getSession();
+    if(error) console.error('Admin session refresh failed');
+    if(data?.session) {
       loadOrdersAdmin();
       loadInventoryAdmin();
       loadVouchesAdmin();
