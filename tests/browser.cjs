@@ -5,6 +5,14 @@ try{
 for(const configured of [false,true]){
 const p=await b.newPage({serviceWorkers:'block'})
 p.setDefaultTimeout(3200)
+const inbox=new Map(),issued=new Set()
+function deliver(type){
+  const token=require('crypto').randomBytes(32).toString('hex')
+  const html=fs.readFileSync('supabase/templates/'+type+'.html','utf8')
+    .replaceAll('{{ .SiteURL }}','https://test.invalid/').replaceAll('{{ .TokenHash }}',token).replaceAll('&amp;','&')
+  inbox.set(type,html.match(/href="([^"]+token_hash=[^"]+)"/)[1])
+  issued.add(type+token)
+}
 const calls=[],errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 p.on('dialog',d=>d.accept())
@@ -18,7 +26,11 @@ if(u.pathname==='/api/browser-config')return r.fulfill({contentType:'application
 if(u.pathname.startsWith('/auth/')){
 calls.push(u.pathname)
 const user={id:'test',email:'tester@example.invalid',email_confirmed_at:'2026-01-01',app_metadata:{},user_metadata:{support_admin:true,full_name:'Tester'}}
-if(u.pathname.endsWith('/signup'))return r.fulfill({json:user})
+if(u.pathname.endsWith('/signup')){deliver('signup');return r.fulfill({json:user})}
+if(u.pathname.endsWith('/verify')){
+ const {type,token_hash}=r.request().postDataJSON()
+ if(issued.delete(type+token_hash))return r.fulfill({json:{access_token:'test',refresh_token:'test',expires_in:3600,user,token_type:'bearer'}})
+}
 if(u.pathname.endsWith('/verify'))return r.fulfill({status:403,json:{message:'bad code'}})
 if(u.pathname.endsWith('/token'))return r.fulfill({json:{access_token:'test',refresh_token:'test',expires_in:3600,user,token_type:'bearer'}})
 return r.fulfill({json:u.pathname.endsWith('/user')?user:{}})
@@ -27,7 +39,7 @@ if(u.pathname.startsWith('/rest/'))return r.fulfill({json:[]})
 const path='.'+(u.pathname==='/'?'/index.html':u.pathname)
 return fs.existsSync(path)?r.fulfill({path}):r.abort()
 })
-await p.addInitScript(()=>localStorage.setItem('custom_current_user','{"id":1}'))
+await p.addInitScript(()=>location.hostname==='test.invalid' && localStorage.setItem('custom_current_user','{"id":1}'))
 await p.goto('https://test.invalid/')
 console.log('load',errors)
 assert.equal(await p.evaluate(()=>localStorage.getItem('custom_current_user')),null)
@@ -80,6 +92,30 @@ await p.goto('https://test.invalid/?check=invalid#type=recovery&token_hash='+'a'
 await p.getByText(/This link expired/).waitFor({state:'visible'})
 assert(!p.url().includes('token_hash'))
 assert(calls.includes('/auth/v1/verify'))
+await p.goto('about:blank')
+await p.goto(inbox.get('signup'))
+await p.getByText('Email verified. You are signed in.').waitFor()
+assert(!p.url().includes('token_hash'))
+await p.goto('about:blank')
+await p.goto(inbox.get('signup'))
+await p.getByText(/This link expired/).waitFor()
+const {invite}=require('../scripts/invite-legacy.cjs')
+const url='https://hbldnqkdsigpidachkps.supabase.co'
+await invite([{legacy_id:1,email:'tester@example.invalid',reviewed:true}],{
+ VERCEL_ENV:'preview',SUPPORT_ENV:'preview',SUPABASE_URL:url,SUPPORT_SUPABASE_URL:url,
+ SITE_URL:'https://kezrblx-git-feature-resend-email-auth-businesskezuma-2312.vercel.app',
+ SUPABASE_SERVICE_ROLE_KEY:'offline',TEST_EMAIL:'tester@example.invalid'
+},async endpoint=>{assert.equal(new URL(endpoint).pathname,'/auth/v1/invite');deliver('invite');return Response.json({})})
+await p.goto(inbox.get('invite'))
+await p.getByText('Choose a new password').waitFor()
+assert(!p.url().includes('token_hash'))
+await p.fill('#authPassword','synthetic1234')
+await p.fill('#authConfirm','synthetic1234')
+await p.click('#authSubmitBtn')
+await p.waitForFunction(()=>document.querySelector('#authTitle').textContent==='Customer Login')
+await p.goto(inbox.get('invite'))
+await p.getByText(/This link expired/).waitFor()
+assert.equal(issued.size,0)
 await p.goto('https://test.invalid/admin.html')
 await p.fill('#adminEmail','tester@example.invalid')
 await p.fill('#adminPassword','synthetic1234')

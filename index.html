@@ -1060,6 +1060,11 @@
     }
     await verifyCustomer();
   }
+  // A pasted email link may navigate only the fragment of an already open tab.
+  window.addEventListener('hashchange',()=>{
+    const params=new URLSearchParams(location.hash.slice(1));
+    if(params.has('token_hash')||params.has('error')) location.reload();
+  });
   initCustomer().catch(()=>{clearCustomer();openAuthModal();field('authSubtitle').textContent='Connection interrupted. Please try again.';});
 
   async function handleAuthSubmit(event){
