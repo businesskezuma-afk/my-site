@@ -81,7 +81,7 @@
     .stats-grid { grid-template-columns: 1fr; }
   }
 </style>
-</head>
+<link rel="stylesheet" href="market.css"><script src="stock-admin.js"></script></head>
 <body>
 
 <div id="loginOverlay" class="login-overlay">
@@ -184,6 +184,19 @@
   <div class="card">
     <div class="section-title" id="formTitle">Add New Listing</div>
     <form id="addForm">
+<fieldset class="kpanel" id="stockEditor" hidden disabled>
+<legend>Item inventory</legend><p id="stockNote"></p>
+<div class="kgrid">
+<label>Unsold units <input id="stockCount" type="number" min="0" max="1000000" required></label>
+<label>Warn at <input id="stockWarning" type="number" value="3" min="0" max="1000000" required></label>
+<label>Hold minutes <input id="stockTTL" type="number" min="5" max="1440" value="15" required></label>
+</div><div class="kline">
+<button type="button" class="kbtn" onclick="document.getElementById('stockCount').stepDown()">− 1</button>
+<button type="button" class="kbtn" onclick="document.getElementById('stockCount').stepUp()">+ 1</button>
+<label><input type="checkbox" id="stockActive" checked> Listing enabled</label></div>
+<label>Adjustment note<input id="stockReason" maxlength="240"></label>
+<label>Item description<textarea id="stockDesc" rows="4" maxlength="12000"></textarea></label>
+<p>Use the title field below for the product name.</p></fieldset>
       <input type="hidden" id="editOriginalId">
       <input type="hidden" id="existingImageUrl">
       <div class="form-grid">
@@ -216,7 +229,7 @@
         </div>
         <div class="form-group">
           <label>Listing Type</label>
-          <select id="itemType" class="form-control" required>
+          <select onchange="Inventory.toggle()" id="itemType" class="form-control" required>
             <option value="Account">Account</option>
             <option value="Item">Item</option>
           </select>
@@ -230,7 +243,7 @@
         </div>
         <div class="form-group">
           <label>Screenshot (1 Image)</label>
-          <input type="file" id="itemImageFile" accept="image/*">
+          <input type="file" id="itemImageFile" accept="image/jpeg,image/png,image/webp">
         </div>
       </div>
 
@@ -326,7 +339,10 @@
   </div>
 
   <div class="card">
-    <div class="section-title">Manage Inventory</div>
+    <section class="kpanel" id="inventory"><h2>Item inventory</h2><p id="stockTotals"></p>
+<label>Search by ID, title or game<input type="search" id="stockSearch" oninput="Inventory.render()"></label>
+<div id="stockList">Loading inventory…</div><div id="moves"></div></section>
+<div class="section-title">Manage Inventory</div>
     <div style="overflow-x: auto;">
       <table>
         <thead>
@@ -583,15 +599,17 @@
     }).join('');
     Array.from(tbody.rows).forEach((row,index)=>{
       const order=ordersList[index];
+      Inventory.order(row,order);
       const verify=row.querySelector('[data-payment]');
       if(verify)verify.onclick=async()=>{
         if(!confirm('Confirm you independently verified payment for '+order.order_id+'?'))return;
         verify.disabled=true;
         const {error}=await supabaseClient.rpc('kez_payment',{code:order.order_id,action:'verified'});
         verify.textContent=error?'No pending submission or unavailable':'Verified';
+        if(!error){loadOrdersAdmin();loadInventoryAdmin()}else verify.disabled=false;
       };
       row.querySelectorAll('[data-order-status]').forEach(button=>{
-        button.onclick=()=>updateOrderStatus(order.order_id,button.dataset.orderStatus,order.item_id);
+        button.onclick=()=>{if(confirm('Set '+order.order_id+' to '+button.dataset.orderStatus+'?'))updateOrderStatus(order.order_id,button.dataset.orderStatus,order.quantity?null:order.item_id)};
       });
     });
   }
@@ -641,6 +659,7 @@
     const tbody = document.getElementById('inventoryTableBody');
     try {
       const { data, error } = await supabaseClient.from('accounts').select('*').order('id', { ascending: false });
+      if(data)await Inventory.load(data);
       if(error) throw error;
 
       if(!data || data.length === 0) {
@@ -665,9 +684,9 @@
             <td><span class="status-badge ${statusBadgeClass}">${escapeHTML(item.status)}</span></td>
             <td>
               <button type="button" class="btn edit-listing" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;">Edit</button>
-              <button class="btn" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" data-id="${escapeHTML(item.id)}" data-state="${escapeHTML(item.status)}" onclick="toggleStatus(this.dataset.id,this.dataset.state)">${item.status === 'Available' ? 'Mark Sold' : 'Mark Available'}</button>
+              <button class="btn" ${String(item.listing_type).toLowerCase()==='item'?'hidden':''} style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" data-id="${escapeHTML(item.id)}" data-state="${escapeHTML(item.status)}" onclick="toggleStatus(this.dataset.id,this.dataset.state)">${item.status === 'Available' ? 'Mark Sold' : 'Mark Available'}</button>
               <button class="btn" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10; color: #ffbd2e; border-color: rgba(255,189,46,0.3);" data-id="${escapeHTML(item.id)}" data-state="${escapeHTML(item.status)}" onclick="toggleHideItem(this.dataset.id,this.dataset.state)">${item.status === 'Hidden' ? 'Unhide' : 'Hide'}</button>
-              <button class="btn danger" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" data-id="${escapeHTML(item.id)}" onclick="deleteItem(this.dataset.id)">Delete</button>
+              <button class="btn danger" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" data-id="${escapeHTML(item.id)}" onclick="deleteItem(this.dataset.id)" ${String(item.listing_type).toLowerCase()==='item'?'hidden':''}>Delete</button>
             </td>
           </tr>
         `;
@@ -729,8 +748,12 @@
 
       if (fileInput.files && fileInput.files[0]) {
         const file = fileInput.files[0];
-        const fileExt = file.name.split('.').pop();
-        const fileName = `${Math.random().toString(36).substring(2, 12)}.${fileExt}`;
+        const fileExt = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[file.type];
+        if(!fileExt||file.size>5242880)throw Error('Choose a PNG, JPEG or WebP up to 5 MB.')
+        const bitmap=await createImageBitmap(file)
+        if(bitmap.width*bitmap.height>24000000){bitmap.close();throw Error('Choose a smaller image.')}
+        bitmap.close()
+        const fileName = `${crypto.randomUUID()}.${fileExt}`;
         const filePath = `${fileName}`;
 
         const { data: uploadData, error: uploadError } = await supabaseClient.storage
@@ -801,7 +824,10 @@
       if (description.trim()) newItem.product_description = description;
       else if (editOriginalId && descriptionField.defaultValue) newItem.product_description = null;
 
-      if(editOriginalId) {
+      if(Inventory.isItem()){
+        await Inventory.save(newItem,editOriginalId)
+        alert('Item and inventory saved.')
+      } else if(editOriginalId) {
         const { error } = await supabaseClient
           .from('accounts')
           .update(newItem)
@@ -830,6 +856,7 @@
     document.getElementById('itemId').value = item.id;
     document.getElementById('itemGame').value = item.game;
     document.getElementById('itemType').value = item.listing_type || 'Account';
+    Inventory.form(item);
     document.getElementById('itemFeatured').value = item.featured ? 'true' : 'false';
     
     let currentP = parseFloat(item.price) || 0;
@@ -887,6 +914,7 @@
   function resetForm() {
     descriptionField.defaultValue = '';
     document.getElementById('addForm').reset();
+    Inventory.form();
     document.getElementById('editOriginalId').value = '';
     document.getElementById('existingImageUrl').value = '';
     document.getElementById('formTitle').textContent = 'Add New Listing';

@@ -92,3 +92,10 @@ test('customer principal is bound to verified token, forged body owner is ignore
     assert.equal(r.code,valid?200:403)
   }
 })
+
+test('quantity checkout validates snapshots and rejects discount overrides',()=>{
+  const order={op:'checkout',request:randomUUID(),name:'Tester',contact:'tester@example.invalid',payment:'GCash',item:'ITEM',quantity:2,unitPrice:30}
+  assert.equal(parse(order).arg.quantity,2)
+  for(const mutation of [{quantity:0},{quantity:-1},{quantity:1.3},{quantity:'2'},{unitPrice:-1},{discount:100},{quantity:1000001}])
+    assert.throws(()=>parse({...order,...mutation}))
+})

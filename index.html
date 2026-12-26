@@ -443,7 +443,7 @@
 </style>
 <link rel="stylesheet" href="storefront.css">
 <link rel="stylesheet" href="support.css">
-</head>
+<link rel="stylesheet" href="market.css"><script src="stock.js"></script></head>
 <body>
 <header class="store-nav">
 <div class="nav-inner">
@@ -579,7 +579,12 @@
   </div>
 
   <div id="message" class="message"></div>
-  <div id="accountGrid" class="account-grid"></div>
+  <section class="kbar" aria-label="Price and stock filters" oninput="applyFilters()">
+<label>Min ₱ <input id="minPHP" type="number" min="0" placeholder="0"></label>
+<label>Max ₱ <input id="maxPHP" type="number" min="0" placeholder="Any"></label>
+<label><input id="availableOnly" type="checkbox"> In stock only</label>
+<button type="button" onclick="Stock.reset()">Reset filters</button></section>
+<div id="accountGrid" class="account-grid"></div>
   <div id="paginationContainer" class="pagination-container" style="display:none;"></div>
 
   <div class="payment-methods-section">
@@ -789,7 +794,12 @@
         <div class="modal-title">Complete Your Order</div>
         <div class="modal-subtitle">Item ID: <b id="checkoutItemId" style="color:var(--text);">---</b> | Price: <b id="checkoutItemPrice" style="color:var(--green-light);">---</b></div>
         
-        <div class="checkout-tabs">
+        <section class="kpanel" id="quantityBox" hidden>
+<strong id="qtyName"></strong><p id="qtyDesc"></p>
+<div class="kbar"><button type="button" aria-label="Decrease quantity" onclick="Stock.step(-1)">−</button>
+<label>Quantity <input type="number" id="units" min="1" value="1" oninput="Stock.update()"></label>
+<button type="button" aria-label="Increase quantity" onclick="Stock.step(1)">+</button></div>
+<div id="qtySummary" aria-live="polite"></div></section><div class="checkout-tabs">
           <button class="checkout-tab-btn active" id="tabOnSite" onclick="switchCheckoutMode('onsite')">🛒 On-Site Checkout</button>
           <button class="checkout-tab-btn" id="tabFb" onclick="switchCheckoutMode('fb')">💬 Order via Facebook</button>
         </div>
@@ -825,7 +835,8 @@
         <div id="orderSuccessView" style="display: none;" class="success-order-box">
           <div style="font-size: 26px; margin-bottom: 6px;">🎉</div>
           <div style="font-size: 15px; font-weight: 900; color: var(--text); margin-bottom: 4px;">Order Placed Successfully!</div>
-          <div class="order-id-highlight" id="successOrderCode">ORD-XXXXXX</div>
+          <p id="holdReceipt"></p><button class="kbtn" onclick="Stock.copy(this,field('successOrderCode').textContent)">Copy order code</button>
+<div class="order-id-highlight" id="successOrderCode">ORD-XXXXXX</div>
           
           <div class="order-instruction-box">
             <b>PLEASE NOTE:</b> Copy your <b>Order Code</b> and send it to our <b>Live Support Chat</b> from this browser to check status. Save your code. Signing out or clearing cookies ends self-service access.
@@ -909,8 +920,7 @@
     const savedTheme = localStorage.getItem('kezrblx_theme');
     let initialTheme = savedTheme;
     if (!initialTheme) {
-      const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
-      initialTheme = prefersLight ? 'light' : 'dark';
+      initialTheme = 'dark';
     }
     document.documentElement.setAttribute('data-theme', initialTheme);
     window.addEventListener('DOMContentLoaded', () => {
@@ -1312,7 +1322,7 @@
       </div>
     `).join('');
     for(const [i,card] of Array.from(container.children).entries()){
-      if(data[i].status!=='Processing')continue;
+      Stock.history(card,data[i]);if(data[i].payment||data[i].inventory_state==='sold'||data[i].status!=='Processing')continue;
       const btn=document.createElement('button');
       btn.className='buy-btn';btn.textContent='Report payment submitted';
       btn.onclick=async()=>{
@@ -1449,34 +1459,35 @@
     const account = accounts.find(a => String(a.id) === String(itemId));
     if(!account) return;
 
-    selectedCheckoutItem = { id: account.id, price: formatPrice(account.price), game: account.game };
+    selectedCheckoutItem = { listing_type:account.listing_type,unitPrice:Number(account.price),id: account.id, price: formatPrice(account.price), game: account.game };
     document.getElementById("checkoutItemId").textContent = account.id;
     document.getElementById("checkoutItemPrice").textContent = formatPrice(account.price);
     
+    Stock.open(account);
     const previewContainer = document.getElementById("checkoutItemPreviewContent");
     const game = normalizeGame(account.game);
     let detailsHtml = "";
 
     if(game === "steal an egg"){
-      detailsHtml += detailRow("Username", account.account);
+      detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
       detailsHtml += detailRow("Money", account.money);
       detailsHtml += detailRow("Money/s", account.moneyPerSecond);
       detailsHtml += detailRow("Speed", account.speed);
     } else if(game === "steal a brainrot"){
-      detailsHtml += detailRow("Username", account.account);
+      detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
       detailsHtml += detailRow("Money", account.money);
       detailsHtml += detailRow("Steals", account.steals);
       detailsHtml += detailRow("Rebirth", account.rebirth);
       if(String(account.adminpanel).trim().toLowerCase() === "true") detailsHtml += detailRow("🛠️ Admin Panel", "TRUE");
     } else if(game === "blox fruits"){
-      detailsHtml += detailRow("Username", account.account);
+      detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
       detailsHtml += detailRow("Level", account.level);
       detailsHtml += detailRow("Bounty", account.bounty);
       detailsHtml += detailRow("Fruit", account.fruit);
       detailsHtml += detailRow("Fighting Style", account.fightingStyle);
       detailsHtml += detailRow("Race", account.race);
     } else if(game === "minecraft"){
-      detailsHtml += detailRow("Username", account.account);
+      detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
       detailsHtml += detailRow("Access", account.mcAccess);
       detailsHtml += detailRow("Platform", account.mcPlatform);
       detailsHtml += detailRow("Rank", account.mcRank);
@@ -1497,7 +1508,7 @@
       ${imageTag}
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
         <span class="game-badge" style="max-width: 100%;">${escapeHTML(account.game)}</span>
-        <span class="available-badge">AVAILABLE</span>
+        ${Stock.item(account)?Stock.badge(account):'<span class="available-badge">AVAILABLE</span>'}
       </div>
       <div style="font-size: 13px; font-weight: 900; color: var(--text); margin-bottom: 10px;">ID: ${escapeHTML(account.id)}</div>
       <div class="details-box" style="margin-bottom: 0;">${detailsHtml}</div>
@@ -1505,7 +1516,7 @@
 
     const isDigital = game === "digital goods";
     document.getElementById("checkoutModal").classList.toggle("digital-checkout", isDigital);
-    if (isDigital && account.product_description?.trim()) {
+    if (isDigital && !Stock.item(account) && account.product_description?.trim()) {
       const section = document.createElement("section");
       section.className = "product-description";
       const title = document.createElement("h3");
@@ -1522,7 +1533,7 @@
     document.getElementById("modeFb").style.display = "none";
     document.getElementById("orderSuccessView").style.display = "none";
     document.getElementById("checkoutModal").style.display = "flex";
-    if (isDigital) previewContainer.closest(".modal-box").scrollTop = 0;
+    if (isDigital||Stock.item(account)) previewContainer.closest(".modal-box").scrollTop = 0;
   }
 
   function closeCheckoutModal() {
@@ -1568,8 +1579,9 @@
   async function submitOnSiteOrder(event) {
     event.preventDefault();
     const submit = document.getElementById('placeOrderBtn');
-    if (submit.disabled) return;
+    if (submit.disabled||Stock.item(selectedCheckoutItem)&&!Stock.update()) return;
     const payload = {
+      ...(Stock.item(selectedCheckoutItem)?{quantity:Number(field('units').value),unitPrice:selectedCheckoutItem.unitPrice}:{}),
       op:'checkout', item:String(selectedCheckoutItem.id),
       name:document.getElementById('orderBuyerName').value.trim(),
       contact:document.getElementById('orderContact').value.trim(),
@@ -1579,17 +1591,21 @@
     if (checkoutAttempt?.fingerprint !== fingerprint) checkoutAttempt = {fingerprint, request:crypto.randomUUID()};
     let uniqueOrderCode;
     submit.disabled = true;
-    submit.textContent = 'SUBMITTING…';
+    Stock.lock(true);submit.textContent = 'SUBMITTING…';
     try {
       const result = await Support.call({...payload, request:checkoutAttempt.request});
+      if(!result.code)throw Error('Check order history before retrying.')
       uniqueOrderCode = result.code;
+      if(result.expires)field('holdReceipt').textContent=result.quantity+' units · '+result.total+' · '+result.state+' until '+new Date(result.expires).toLocaleString()
+      field('quantityBox').hidden=true
+      loadAccounts();
       checkoutAttempt = null;
     } catch (err) {
       alert(err.message);
       return;
     } finally {
       submit.disabled = false;
-      submit.textContent = 'SUBMIT ORDER';
+      Stock.lock(false);if(Stock.item(selectedCheckoutItem))Stock.update();submit.textContent = 'SUBMIT ORDER';
     }
 
     showToast(`Order created successfully! Code: ${uniqueOrderCode}`, '🎉');
@@ -1715,26 +1731,26 @@
     let details = "";
 
     if(game === "steal an egg"){
-      details += detailRow("Username", account.account);
+      details += detailRow(Stock.item(account)?"Product":"Username", account.account);
       details += detailRow("Money", account.money);
       details += detailRow("Money/s", account.moneyPerSecond);
       details += detailRow("Speed", account.speed);
     } else if(game === "steal a brainrot"){
-      details += detailRow("Username", account.account);
+      details += detailRow(Stock.item(account)?"Product":"Username", account.account);
       details += detailRow("Money", account.money);
       details += detailRow("Steals", account.steals);
       details += detailRow("Rebirth", account.rebirth);
       if(String(account.adminpanel).trim().toLowerCase() === "true") details += detailRow("🛠️ Admin Panel", "TRUE");
       else if(String(account.adminpanel).trim().toLowerCase() === "false") details += detailRow("🛠️ Admin Panel", "FALSE");
     } else if(game === "blox fruits"){
-      details += detailRow("Username", account.account);
+      details += detailRow(Stock.item(account)?"Product":"Username", account.account);
       details += detailRow("Level", account.level);
       details += detailRow("Bounty", account.bounty);
       details += detailRow("Fruit", account.fruit);
       details += detailRow("Fighting Style", account.fightingStyle);
       details += detailRow("Race", account.race);
     } else if(game === "minecraft"){
-      details += detailRow("Username", account.account);
+      details += detailRow(Stock.item(account)?"Product":"Username", account.account);
       details += detailRow("Access", account.mcAccess);
       details += detailRow("Platform", account.mcPlatform);
       details += detailRow("Rank", account.mcRank);
@@ -1788,19 +1804,19 @@
           ${imageHtml}
           <div class="card-top">
             <span class="game-badge">${safeGame}</span>
-            <div class="card-badges">${featuredBadge}${typeBadge}<span class="available-badge">AVAILABLE</span>${newBadge}</div>
+            <div class="card-badges">${featuredBadge}${typeBadge}${Stock.item(account)?'':'<span class="available-badge">AVAILABLE</span>'}${newBadge}</div>
           </div>
           <div class="account-id-row">
             <span class="account-id-label">ITEM / ACCOUNT ID</span>
           </div>
-          <div class="account-id">${safeId}</div>
+          <div class="account-id">${safeId}</div>${Stock.badge(account)}
           <div class="details-box">${details}</div>
           <div class="price-box">
             <span class="price-label">PRICE</span>
             ${priceHtml}
           </div>
         </div>
-        <button class="buy-btn" data-value="${safeId}" onclick="openCheckoutModal(this.dataset.value)">View details & checkout →</button>
+        <button class="buy-btn" ${Stock.can(account)?'':'disabled'} data-value="${safeId}" onclick="openCheckoutModal(this.dataset.value)">View details & checkout →</button>
       </div>
     `;
   }
@@ -1861,6 +1877,7 @@
       const game = normalizeGame(acc.game);
       const lType = String(acc.listing_type || "Account").trim();
 
+      if(!Stock.matches(acc))return false;
       if(currentCategory !== "all" && game !== currentCategory) return false;
       if(currentTypeFilter !== "all" && lType.toLowerCase() !== currentTypeFilter.toLowerCase()) return false;
       if(query !== "" && !matchesSmartSearch(acc, query)) return false;
@@ -1897,7 +1914,7 @@
   }
 
   async function loadAccounts(){
-    const { data } = await supabaseClient.from('accounts').select('*');
+    const [{data}]=await Promise.all([supabaseClient.from('accounts').select('*'),Stock.refresh()]);
     if(data) {
       accounts = data.filter(acc => String(acc.status).toLowerCase() === "available");
       updateCategoryCounts();

@@ -13,6 +13,7 @@ function deliver(type){
   inbox.set(type,html.match(/href="([^"]+token_hash=[^"]+)"/)[1])
   issued.add(type+token)
 }
+let stock=25,staff=false
 const calls=[],errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 p.on('dialog',d=>d.accept())
@@ -25,7 +26,7 @@ if(u.hostname!=='test.invalid')return r.abort()
 if(u.pathname==='/api/browser-config')return r.fulfill({contentType:'application/javascript',body:'window.kezSandbox='+(configured?JSON.stringify({url:'https://test.invalid',key:'test'}):'null')})
 if(u.pathname.startsWith('/auth/')){
 calls.push(u.pathname)
-const user={id:'test',email:'tester@example.invalid',email_confirmed_at:'2026-01-01',app_metadata:{},user_metadata:{support_admin:true,full_name:'Tester'}}
+const user={id:'test',email:'tester@example.invalid',email_confirmed_at:'2026-01-01',app_metadata:staff?{store_admin:true}:{},user_metadata:{support_admin:true,full_name:'Tester'}}
 if(u.pathname.endsWith('/signup')){deliver('signup');return r.fulfill({json:user})}
 if(u.pathname.endsWith('/verify')){
  const {type,token_hash}=r.request().postDataJSON()
@@ -35,6 +36,9 @@ if(u.pathname.endsWith('/verify'))return r.fulfill({status:403,json:{message:'ba
 if(u.pathname.endsWith('/token'))return r.fulfill({json:{access_token:'test',refresh_token:'test',expires_in:3600,user,token_type:'bearer'}})
 return r.fulfill({json:u.pathname.endsWith('/user')?user:{}})
 }
+if(u.pathname==='/rest/v1/accounts')return r.fulfill({json:[{id:'ITEM-TEST',listing_type:'Item',game:'Blox Fruits',account:'Sandbox fruit',price:30,status:'Available',product_description:'Sandbox item\nDelivery through Live Support'}]})
+if(u.pathname==='/rest/v1/rpc/kez_stock')return r.fulfill({json:[{product:'ITEM-TEST',available:stock,low:stock<=3,minutes:15}]})
+if(u.pathname==='/rest/v1/rpc/kez_stock_admin')return r.fulfill({json:[{product:'ITEM-TEST',total:25,held:0,threshold:3,minutes:15}]})
 if(u.pathname.startsWith('/rest/'))return r.fulfill({json:[]})
 const path='.'+(u.pathname==='/'?'/index.html':u.pathname)
 return fs.existsSync(path)?r.fulfill({path}):r.abort()
@@ -86,6 +90,30 @@ await p.click('#authSubmitBtn')
 await p.locator('#authModal').waitFor({state:'hidden'})
 await p.click('#authNavBtn')
 await p.locator('#dashboardModal').waitFor({state:'visible'})
+await p.goto('https://test.invalid/?stock')
+await p.getByText('25 in stock').first().waitFor()
+stock=10
+await p.evaluate(()=>loadAccounts())
+await p.getByText('10 in stock').first().waitFor()
+for(const width of [320,375,390,768,1440]){
+ await p.setViewportSize({width,height:900})
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await p.locator('#accountGrid .buy-btn').first().scrollIntoViewIfNeeded()
+ if([390,1440].includes(width))await p.screenshot({path:'../store-'+width+'.png'})
+ await p.locator('#accountGrid .buy-btn').first().click()
+ await p.fill('#units','2')
+ assert((await p.innerText('#qtySummary')).includes('60.00'))
+ assert.equal(await p.locator('#qtyDesc script').count(),0)
+ if([390,1440].includes(width))await p.screenshot({path:'../quantity-'+width+'.png'})
+ await p.evaluate(()=>{accounts[0].product_description='<script>alert(1)</script>';openCheckoutModal('ITEM-TEST')})
+ assert.equal(await p.locator('#qtyDesc script').count(),0)
+ await p.evaluate(()=>{accounts[0].product_description='Sandbox item\\nDelivery through Live Support'})
+ await p.fill('#units','11')
+ assert(await p.locator('#placeOrderBtn').isDisabled())
+ await p.click('#checkoutModal .modal-close')
+}
+stock=0;await p.evaluate(()=>loadAccounts())
+assert(await p.locator('#accountGrid .buy-btn').first().isDisabled())
 await p.goto('https://test.invalid/?error=expired')
 await p.getByText(/This link expired/).waitFor({state:'visible'})
 await p.goto('https://test.invalid/?check=invalid#type=recovery&token_hash='+'a'.repeat(64))
@@ -122,6 +150,20 @@ await p.fill('#adminPassword','synthetic1234')
 await p.click('#loginBtn')
 await p.waitForFunction(()=>!document.querySelector('#loginBtn').disabled)
 assert(await p.locator('#adminContent').isHidden())
+staff=true
+await p.fill('#adminEmail','staff@example.invalid')
+await p.fill('#adminPassword','synthetic1234')
+await p.click('#loginBtn')
+await p.locator('#stockList .kline').first().waitFor()
+await p.locator('#stockList').scrollIntoViewIfNeeded()
+await p.screenshot({path:'../stock-list.png'})
+await p.locator('#stockList').getByText('Edit',{exact:true}).click()
+assert.equal(await p.inputValue('#stockCount'),'25')
+for(const width of [390,1440]){
+ await p.setViewportSize({width,height:900})
+ await p.locator('#stockEditor').scrollIntoViewIfNeeded()
+ await p.screenshot({path:'../inventory-'+width+'.png'})
+}
 }
 console.log(configured,calls,errors)
 assert.deepEqual(errors,[])
