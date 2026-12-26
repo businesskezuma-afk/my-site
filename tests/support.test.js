@@ -36,7 +36,7 @@ test('service errors, unauthenticated access, rate limit',async()=>{
 test('only verified staff with server-managed role may list conversations',async()=>{
   for(const staff of [true,false]){
     const mock=async(url,opt)=>{
-      if(url.endsWith('/user'))return Response.json({id:randomUUID(),app_metadata:{support_admin:staff},user_metadata:{support_admin:true}})
+      if(url.endsWith('/user'))return Response.json({id:randomUUID(),email_confirmed_at:new Date().toISOString(),app_metadata:{support_admin:staff},user_metadata:{support_admin:true}})
       const q=JSON.parse(opt.body)
       if(q.op==='limit')return Response.json(true)
       assert(staff && q.principal.startsWith('staff:'))

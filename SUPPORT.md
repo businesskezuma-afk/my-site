@@ -2,9 +2,11 @@
 
 This branch is a release candidate. Do not apply SQL to the live project, merge or promote without the owner approvals in AGENTS.md. Database approval is separate.
 
+See AUTH.md for the replacement customer login and required access policies.
+
 ## Before enabling traffic
 
-The metadata review found RLS disabled on public.messages and public.users with anonymous SELECT and UPDATE privileges. Conversations and orders had broad public policies. The storefront queries a custom users table by password, stores the returned row locally and changes passwords by email. These are **release blockers** outside the chat identity boundary. No customer rows were inspected in that review.
+The metadata review found RLS disabled on public.messages and public.users with anonymous SELECT and UPDATE privileges. Conversations and orders had broad public policies. The legacy storefront queries a custom users table by password, stores the returned row locally and changes passwords by email. These are **release blockers** outside the chat identity boundary. No customer rows were inspected in that review.
 
 Treat legacy credentials as potentially exposed. Have the owner restrict public access urgently, investigate access logs and rotate affected credentials. Migrate customer login, reset, profile and history to verified Supabase Auth identities, remove browser access to passwords, revoke legacy grants and clear legacy sessions in a separately reviewed change. Do not just disable users access under the old UI. Verify admin-only write policies on accounts, settings, storage and vouches separately. Resolve other same-origin XSS risks before sharing order sessions with this origin. Avoid real data during testing.
 
@@ -23,7 +25,7 @@ Treat legacy credentials as potentially exposed. Have the owner restrict public 
 1. Use a separate Supabase test project with the marketplace base schema, synthetic products and test staff. Never copy real records or secrets. Existing orders.id must be a unique UUID with a default. Validate field types, constraints, triggers, FK dependencies, publication settings, policies and grants. The repository does not contain a full baseline. Take a schema and data backup. Confirm no untrusted roles can create in public or execute privileged bypass functions.
 2. Enable Supabase Cron (pg_cron) and Realtime Broadcast. Apply supabase/migrations/20261227000000_support.sql once as the database owner to the sandbox. It replaces policies and revokes direct browser grants on messages, conversations and orders. Review the policy diff first. Verify support_private is not an exposed schema. If Cron isn't available schedule SELECT support_private.expire() every minute as owner. Reads and writes independently enforce the 10-minute idle cutoff. The job also purges expired request IDs, receipts and rate buckets. Archived transcripts remain intact.
 3. Set staff app metadata using the trusted Auth admin console or Admin API. Test both staff and ordinary signed-in users. The legacy login is not an admin identity.
-4. In Vercel scope these variables to Preview for feature/ai-support-chat only. Redeploy the branch. Keep automatic system environment variables enabled. Do not enter secrets in source, public build settings, chat or screenshots.
+4. In Vercel scope these variables to Preview for feature/customer-auth-rls only. Redeploy the branch. Keep automatic system environment variables enabled. Do not enter secrets in source, public build settings, chat or screenshots.
 
 | Variable | Setting |
 | --- | --- |
@@ -34,7 +36,7 @@ Treat legacy credentials as potentially exposed. Have the owner restrict public 
 | OPENAI_API_KEY | Project-scoped OpenAI API key with budget controls, backend only |
 | OPENAI_MODEL | Optional Responses model supporting strict Structured Outputs. Default gpt-4.1-mini. |
 
-Without a configured sandbox the preview uses read-only public catalog requests and local quick help. Chat, auth writes and orders are unavailable. No simulated transactions. Production uses the existing browser publishable key and requires SUPPORT_ENV=production, production URL, matching service credential and the approved domain. Never reuse Preview secrets. Use HTTPS and a function timeout above 30 seconds.
+Without a configured sandbox the preview blocks all Supabase requests and offers local quick help. Chat, auth writes and orders are unavailable. No simulated transactions. Production uses the existing browser publishable key and requires SUPPORT_ENV=production, production URL, matching service credential and the approved domain. Never reuse Preview secrets. Use HTTPS and a function timeout above 30 seconds.
 
 ## Validation and rollout
 

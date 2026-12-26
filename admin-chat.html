@@ -127,15 +127,13 @@
   const { createClient } = supabase;
   const supabaseUrl = 'https://ytrtivbepvpjbgdtuqrt.supabase.co';
   const supabaseKey = 'sb_publishable_qWOJctjWQouOqSzjek73pw_FYz7MbyS';
-  const supabaseClient = marketplaceClient(createClient, supabaseUrl, supabaseKey);
+  const supabaseClient = marketplaceClient(createClient, supabaseUrl, supabaseKey, true);
 
   // SECURITY CHECK: I-verify ang Supabase Auth session ng admin
   async function checkAdminSession() {
-    const { data: { session } } = await supabaseClient.auth.getSession();
-    if (!session) {
-      window.location.href = 'admin.html';
-    }
+    if (!await verifiedAdmin(supabaseClient,'support_admin')) location.replace('admin.html');
   }
+  setInterval(checkAdminSession,30000);
   checkAdminSession();
 
 </script>

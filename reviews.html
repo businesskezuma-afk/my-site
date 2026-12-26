@@ -104,7 +104,7 @@
     try {
       const { data, error } = await supabaseClient
         .from('vouches')
-        .select('*')
+        .select('customer_name,game,item_id,rating,feedback,image_url,price,money,money_per_second,speed,steals,rebirth,admin_panel,level,bounty,fruit,fighting_style,race,mc_access,mc_platform,mc_rank,mc_capes,date_added')
         .eq('status', 'Approved')
         .order('date_added', { ascending: false });
 
@@ -136,7 +136,7 @@
 
         const imageTag = v.image_url ? `<img src="${escapeHTML(v.image_url)}" alt="Item Screenshot">` : '';
         const priceText = formatPrice(v.price);
-        const itemIdText = v.item_id ? escapeHTML(v.item_id) : (v.order_code ? escapeHTML(v.order_code) : 'N/A');
+        const itemIdText = v.item_id ? escapeHTML(v.item_id) : 'N/A';
 
         return `
           <div class="vouch-card">

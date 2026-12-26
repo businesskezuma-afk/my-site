@@ -657,11 +657,15 @@
     <form id="authForm" onsubmit="handleAuthSubmit(event)">
       <div class="checkout-form-group" id="nameGroup" style="display: none;">
         <label>Full Name</label>
-        <input type="text" id="authName" class="checkout-input" placeholder="e.g. Juan Dela Cruz">
+        <input type="text" maxlength="80" id="authName" class="checkout-input" placeholder="e.g. Juan Dela Cruz">
       </div>
-      <div class="checkout-form-group">
+      <div class="checkout-form-group" id="emailGroup">
         <label>Email Address</label>
         <input type="email" id="authEmail" class="checkout-input" placeholder="you@example.com" required>
+      </div>
+      <div id="codeGroup" class="checkout-form-group" hidden>
+        <label for="resetCode">Email verification code</label>
+        <input id="resetCode" class="checkout-input" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6,10}">
       </div>
       <div class="checkout-form-group" id="passwordGroup">
         <label>Password</label>
@@ -726,7 +730,8 @@
         </div>
         <div class="checkout-form-group">
           <label>New Password (Optional)</label>
-          <input type="password" id="updateProfilePassword" class="checkout-input" placeholder="Leave blank to keep current password">
+          <input type="password" id="currentPassword" autocomplete="current-password" class="checkout-input" placeholder="Current password to change password">
+          <input type="password" autocomplete="new-password" id="updateProfilePassword" class="checkout-input" placeholder="Leave blank to keep current password">
         </div>
         <button type="submit" class="buy-btn" style="margin-top: 10px;">SAVE CHANGES</button>
       </form>
@@ -855,9 +860,8 @@
   let currentCurrency = localStorage.getItem('kezrblx_currency') || "PHP";
   let liveUsdToPhpRate = 62.84; 
   let selectedCheckoutItem = null;
-  let currentUser = JSON.parse(localStorage.getItem('custom_current_user') || 'null');
-  let isRegisterMode = false;
-  let isForgotMode = false;
+  localStorage.removeItem('custom_current_user');
+  let currentUser = null;
   
   let wishlist = JSON.parse(localStorage.getItem('kezrblx_wishlist') || '[]');
 
@@ -939,149 +943,137 @@
     }
   }
 
-  function openAuthModal() {
-    isRegisterMode = false;
-    isForgotMode = false;
-    document.getElementById('authTitle').textContent = "Customer Login";
-    document.getElementById('authSubtitle').textContent = "Access your personal order history & dashboard";
-    document.getElementById('nameGroup').style.display = "none";
-    document.getElementById('passwordGroup').style.display = "block";
-    document.getElementById('authPassword').required = true;
-    document.getElementById('authPassword').placeholder = "••••••••";
-    document.getElementById('forgotPasswordLinkRow').style.display = "block";
-    document.getElementById('authSubmitBtn').textContent = "LOGIN NOW";
-    document.getElementById('authToggleText').textContent = "Don't have an account?";
-    document.getElementById('authToggleLink').textContent = "Register here";
-    document.getElementById('authToggleContainer').style.display = "block";
-    document.getElementById('authForm').reset();
-    document.getElementById('authModal').style.display = "flex";
-  }
 
-  function closeAuthModal() { document.getElementById('authModal').style.display = 'none'; }
+  const field = id => document.getElementById(id);
+  const auth = supabaseClient.auth;
+  let mode = 'login', busy = false, recoveryEmail = '', revision = 0;
+  const modes = {
+    login:['Customer Login','Sign in with your verified email.','LOGIN NOW'],
+    register:['Create Account','Use at least 12 characters and confirm your email.','REGISTER'],
+    forgot:['Reset Password','We’ll email a verification code if the account exists.','SEND CODE'],
+    reset:['Choose a new password','Enter your email code and a new password of at least 12 characters.','SAVE PASSWORD']
+  };
 
-  function showForgotPasswordView() {
-    isForgotMode = true;
-    isRegisterMode = false;
-    document.getElementById('authTitle').textContent = "Reset Password";
-    document.getElementById('authSubtitle').textContent = "Enter your email and new password";
-    document.getElementById('nameGroup').style.display = "none";
-    document.getElementById('passwordGroup').style.display = "block";
-    document.getElementById('authPassword').required = true;
-    document.getElementById('authPassword').placeholder = "Enter new password";
-    document.getElementById('forgotPasswordLinkRow').style.display = "none";
-    document.getElementById('authSubmitBtn').textContent = "UPDATE PASSWORD";
-    document.getElementById('authToggleText').textContent = "Remembered your password?";
-    document.getElementById('authToggleLink').textContent = "Login here";
-    document.getElementById('authToggleContainer').style.display = "block";
-    document.getElementById('authForm').reset();
-  }
-
-  function toggleAuthMode() {
-    if (isForgotMode) {
-      openAuthModal();
-      return;
+  function authView(next) {
+    mode = next;
+    field('authForm').reset();
+    const [title,subtitle,label] = modes[mode];
+    field('authTitle').textContent = title;
+    field('authSubtitle').textContent = storeConfigured ? subtitle : subtitle+' Preview only. Test database disconnected.';
+    for (const [group,id,visible] of [
+      ['nameGroup','authName',mode==='register'],['emailGroup','authEmail',mode!=='reset'],
+      ['passwordGroup','authPassword',mode!=='forgot'],['codeGroup','resetCode',mode==='reset']
+    ]) {
+      field(group).hidden = !visible;
+      field(group).style.display = visible ? 'block':'none';
+      field(id).required = visible;
+      field(id).disabled = !visible;
     }
-    isRegisterMode = !isRegisterMode;
-    if (isRegisterMode) {
-      document.getElementById('authTitle').textContent = "Create Account";
-      document.getElementById('authSubtitle').textContent = "Sign up to track orders and shop easier";
-      document.getElementById('nameGroup').style.display = "block";
-      document.getElementById('passwordGroup').style.display = "block";
-      document.getElementById('authPassword').required = true;
-      document.getElementById('authPassword').placeholder = "••••••••";
-      document.getElementById('forgotPasswordLinkRow').style.display = "none";
-      document.getElementById('authSubmitBtn').textContent = "REGISTER NOW";
-      document.getElementById('authToggleText').textContent = "Already have an account?";
-      document.getElementById('authToggleLink').textContent = "Login here";
-    } else {
-      document.getElementById('authTitle').textContent = "Customer Login";
-      document.getElementById('authSubtitle').textContent = "Access your personal order history & dashboard";
-      document.getElementById('nameGroup').style.display = "none";
-      document.getElementById('passwordGroup').style.display = "block";
-      document.getElementById('authPassword').required = true;
-      document.getElementById('authPassword').placeholder = "••••••••";
-      document.getElementById('forgotPasswordLinkRow').style.display = "block";
-      document.getElementById('authSubmitBtn').textContent = "LOGIN NOW";
-      document.getElementById('authToggleText').textContent = "Don't have an account?";
-      document.getElementById('authToggleLink').textContent = "Register here";
-    }
+    field('authPassword').minLength = mode==='login'?1:12;
+    field('authPassword').autocomplete = mode==='login'?'current-password':'new-password';
+    field('forgotPasswordLinkRow').style.display = mode==='login'?'block':'none';
+    field('authToggleText').textContent = mode==='login'?'New customer?':'Already registered?';
+    field('authToggleLink').textContent = mode==='login'?'Register here':'Login here';
+    field('authSubmitBtn').textContent = label;
+    field('authSubmitBtn').disabled = !storeConfigured || busy;
+    field('authModal').style.display = 'flex';
   }
+  function openAuthModal(){ if(!busy) authView('login'); }
+  function closeAuthModal(){
+    field('authForm').reset();
+    recoveryEmail = '';
+    field('authModal').style.display = 'none';
+  }
+  function showForgotPasswordView(){ if(!busy) authView('forgot'); }
+  function toggleAuthMode(){ if(!busy) authView(mode==='login'?'register':'login'); }
 
-  async function handleAuthSubmit(event) {
-    event.preventDefault();
-    const email = document.getElementById('authEmail').value.trim();
-    const password = document.getElementById('authPassword').value.trim();
-    const name = document.getElementById('authName').value.trim();
-
-    if (isForgotMode) {
-      const { data: existing } = await supabaseClient.from('users').select('*').eq('email', email).maybeSingle();
-      if (!existing) {
-        alert("Error: Email address not found in our database.");
-        return;
-      }
-
-      const { error } = await supabaseClient
-        .from('users')
-        .update({ password: password })
-        .eq('email', email);
-
-      if (error) {
-        alert("Update Error: " + error.message);
-        return;
-      }
-
-      alert("Password updated successfully! You can now log in with your new password.");
-      openAuthModal();
-      return;
-    }
-
-    if (isRegisterMode) {
-      const { data: existing } = await supabaseClient.from('users').select('*').eq('email', email).maybeSingle();
-      if (existing) {
-        alert("Registration Error: Email is already registered.");
-        return;
-      }
-
-      const { error } = await supabaseClient.from('users').insert([{
-        email: email,
-        password: password,
-        full_name: name
-      }]);
-
-      if (error) {
-        alert("Registration Error: " + error.message);
-        return;
-      }
-
-      alert("Registration successful! You can now log in.");
-      toggleAuthMode();
-    } else {
-      const { data: userRecord, error } = await supabaseClient
-        .from('users')
-        .select('*')
-        .eq('email', email)
-        .eq('password', password)
-        .maybeSingle();
-
-      if (error || !userRecord) {
-        alert("Login Error: Invalid email or password.");
-        return;
-      }
-
-      currentUser = userRecord;
-      localStorage.setItem('custom_current_user', JSON.stringify(currentUser));
-      closeAuthModal();
+  function clearCustomer(){
+    revision++;
+    currentUser = null;
+    closeDashboardModal();
+    field('currentPassword').value = field('updateProfilePassword').value = '';
+    updateAuthNavButton();
+  }
+  async function verifyCustomer(){
+    const run = ++revision;
+    try {
+      const {data:{user},error} = await auth.getUser();
+      if(run!==revision) return false;
+      if(error || !user?.email_confirmed_at || !user.email) throw Error();
+      currentUser = {id:user.id,email:user.email,full_name:String(user.user_metadata?.full_name||'').slice(0,80)};
       updateAuthNavButton();
-      
-      showToast(`Welcome back, ${currentUser.full_name || currentUser.email}!`, '👋');
+      return true;
+    } catch {
+      if(run===revision) clearCustomer();
+      return false;
+    }
+  }
+  auth.onAuthStateChange(event=>{
+    if(event==='SIGNED_OUT') clearCustomer();
+  });
+  async function initCustomer(){
+    if(!storeConfigured) return;
+    const url = new URL(location.href);
+    const code = url.searchParams.get('code');
+    if(code){
+      url.searchParams.delete('code');
+      history.replaceState(null,'',url);
+      const {error} = await auth.exchangeCodeForSession(code);
+      if(error) return alert('Confirmation failed. Open the link in the original browser or sign in again.');
+    }
+    await verifyCustomer();
+  }
+  initCustomer().catch(clearCustomer);
+
+  async function handleAuthSubmit(event){
+    event.preventDefault();
+    if(busy || !storeConfigured) return;
+    busy = true;
+    field('authSubmitBtn').disabled = true;
+    const email = field('authEmail').value.trim();
+    const password = field('authPassword').value;
+    try {
+      if(mode==='forgot'){
+        const {error} = await auth.resetPasswordForEmail(email);
+        if(error && error.status!==400) throw Error();
+        recoveryEmail = email;
+        authView('reset');
+        return;
+      }
+      if(mode==='reset'){
+        const {error,data} = await auth.verifyOtp({email:recoveryEmail,token:field('resetCode').value.trim(),type:'recovery'});
+        if(error || !data.session || !await verifyCustomer() || currentUser.id!==data.user.id) throw Error();
+        try {
+          if((await auth.updateUser({password})).error) throw Error();
+        } finally {
+          await handleLogout();
+          authView('login');
+        }
+        return alert('Password updated. Please sign in again.');
+      }
+      if(mode==='register'){
+        const full_name = field('authName').value.trim();
+        if(!full_name) throw Error();
+        const {error} = await auth.signUp({email,password,options:{data:{full_name},emailRedirectTo:location.origin+'/'}});
+        if(error && error.code!=='user_already_exists') throw Error();
+        authView('login');
+        return alert('Check your inbox for confirmation or sign in if already registered.');
+      }
+      const {error} = await auth.signInWithPassword({email,password});
+      if(error || !await verifyCustomer()) throw Error();
+      closeAuthModal();
+      showToast('Signed in successfully.');
+    } catch {
+      field('authPassword').value = '';
+      alert('Unable to complete request. Check your credentials, code or password requirements and try again.');
+    } finally {
+      busy = false;
+      field('authSubmitBtn').disabled = !storeConfigured;
     }
   }
 
   async function openDashboardModal() {
-    if (!currentUser) {
-      openAuthModal();
-      return;
-    }
+    if(!await verifyCustomer()) return openAuthModal();
     document.getElementById('dashUserName').textContent = currentUser.full_name || currentUser.email.split('@')[0];
     document.getElementById('dashUserEmail').textContent = currentUser.email;
     document.getElementById('dashUserAvatar').textContent = (currentUser.full_name || currentUser.email).charAt(0).toUpperCase();
@@ -1171,8 +1163,8 @@
             </div>
           </div>
           <div style="display: flex; gap: 6px; flex-shrink: 0;">
-            <button class="buy-btn" style="padding: 6px 12px; font-size: 10px;" onclick="closeDashboardModal(); openCheckoutModal('${escapeHTML(acc.id)}')">Buy</button>
-            <button class="buy-btn" style="padding: 6px 10px; font-size: 10px; background: #ff5f56; color: #fff;" onclick="toggleWishlist('${escapeHTML(acc.id)}'); loadUserWishlistDetails();">Remove</button>
+            <button class="buy-btn" style="padding: 6px 12px; font-size: 10px;" data-value="${escapeHTML(acc.id)}" onclick="closeDashboardModal(); openCheckoutModal(this.dataset.value)">Buy</button>
+            <button class="buy-btn" style="padding: 6px 10px; font-size: 10px; background: #ff5f56; color: #fff;" data-value="${escapeHTML(acc.id)}" onclick="toggleWishlist(this.dataset.value); loadUserWishlistDetails();">Remove</button>
           </div>
         </div>
       `;
@@ -1181,42 +1173,36 @@
 
   async function handleUpdateProfile(event) {
     event.preventDefault();
-    const newName = document.getElementById('updateProfileName').value.trim();
-    const newPass = document.getElementById('updateProfilePassword').value.trim();
-
-    let updateData = { full_name: newName };
-    if (newPass !== "") {
-      updateData.password = newPass;
-    }
-
-    const { error } = await supabaseClient
-      .from('users')
-      .update(updateData)
-      .eq('id', currentUser.id);
-
-    if (error) {
-      alert("Error updating profile: " + error.message);
-      return;
-    }
-
-    currentUser.full_name = newName;
-    if (newPass !== "") currentUser.password = newPass;
-    localStorage.setItem('custom_current_user', JSON.stringify(currentUser));
-
-    document.getElementById('dashUserName').textContent = newName;
-    document.getElementById('dashUserAvatar').textContent = newName.charAt(0).toUpperCase();
-    showToast("Profile updated successfully!", "✅");
+    const id = currentUser?.id;
+    const full_name = field('updateProfileName').value.trim();
+    const password = field('updateProfilePassword').value;
+    const current = field('currentPassword').value;
+    field('currentPassword').value = field('updateProfilePassword').value = '';
+    try {
+      if(!id || !full_name || full_name.length>80 || !await verifyCustomer() || currentUser.id!==id) throw Error();
+      const update = {data:{full_name}};
+      if(password){
+        if(!current || password.length<12) throw Error();
+        const {data,error} = await auth.signInWithPassword({email:currentUser.email,password:current});
+        if(error || data.user?.id!==id) throw Error();
+        update.password = password;
+      }
+      if((await auth.updateUser(update)).error || !await verifyCustomer()) throw Error();
+      field('dashUserName').textContent = currentUser.full_name;
+      showToast('Profile updated.');
+    } catch { alert('Profile update failed. Check your session and password requirements.'); }
   }
 
-  async function handleLogout() {
-    try { await Support.logout(); } catch {
-      alert('Support session could not be cleared. Clear site cookies on shared devices.');
+  async function handleLogout(){
+    clearCustomer();
+    try {
+      if((await auth.signOut()).error) throw Error();
+    } catch {
+      sessionStorage.removeItem('kez-customer');
+      alert('Session revocation failed. Close this tab and revoke other sessions.');
     }
-    currentUser = null;
-    localStorage.removeItem('custom_current_user');
-    closeDashboardModal();
-    updateAuthNavButton();
-    showToast("Logged out successfully.", "👋");
+    try { await Support.logout(); }
+    catch { alert('Support logout failed. Clear site cookies on shared devices.'); }
   }
 
   async function loadUserOrders() {
@@ -1417,7 +1403,7 @@
     }
 
     const imageTag = account.image_url ? `
-      <div style="margin-bottom: 12px; border-radius: 9px; overflow: hidden; height: 130px; background: var(--surface-soft);" class="clickable-thumb" onclick="openImageModal('${escapeHTML(account.image_url)}')">
+      <div style="margin-bottom: 12px; border-radius: 9px; overflow: hidden; height: 130px; background: var(--surface-soft);" class="clickable-thumb" data-value="${escapeHTML(account.image_url)}" onclick="openImageModal(this.dataset.value)">
         <img src="${escapeHTML(account.image_url)}" alt="Preview" style="width: 100%; height: 100%; object-fit: cover;">
       </div>
     ` : "";
@@ -1602,7 +1588,7 @@
     }
 
     dropdown.innerHTML = matches.map(m => `
-      <div class="suggestion-item" onclick="selectSuggestion('${escapeHTML(m.id)}')">
+      <div class="suggestion-item" data-value="${escapeHTML(m.id)}" onclick="selectSuggestion(this.dataset.value)">
         <div><b>${escapeHTML(m.id)}</b> - ${escapeHTML(m.account || m.dgPlatform || m.game)}</div>
         <span>${escapeHTML(m.game)}</span>
       </div>
@@ -1705,14 +1691,14 @@
     }
 
     const imageHtml = account.image_url ? `
-      <div style="margin-bottom: 12px; border-radius: 9px; overflow: hidden; height: 140px; background: var(--surface-soft);" class="clickable-thumb" onclick="openImageModal('${escapeHTML(account.image_url)}')">
+      <div style="margin-bottom: 12px; border-radius: 9px; overflow: hidden; height: 140px; background: var(--surface-soft);" class="clickable-thumb" data-value="${escapeHTML(account.image_url)}" onclick="openImageModal(this.dataset.value)">
         <img src="${escapeHTML(account.image_url)}" alt="Screenshot" style="width: 100%; height: 100%; object-fit: cover;">
       </div>
     ` : "";
 
     return `
       <div class="account-card ${featuredClass}">
-        <button class="wishlist-btn ${wishlistActiveClass}" onclick="toggleWishlist('${safeId}')" title="Save to Wishlist">${wishlistIcon}</button>
+        <button class="wishlist-btn ${wishlistActiveClass}" data-value="${safeId}" onclick="toggleWishlist(this.dataset.value)" title="Save to Wishlist">${wishlistIcon}</button>
         <div class="card-content-wrapper">
           ${imageHtml}
           <div class="card-top">
@@ -1729,7 +1715,7 @@
             ${priceHtml}
           </div>
         </div>
-        <button class="buy-btn" onclick="openCheckoutModal('${safeId}')">View details & checkout →</button>
+        <button class="buy-btn" data-value="${safeId}" onclick="openCheckoutModal(this.dataset.value)">View details & checkout →</button>
       </div>
     `;
   }
@@ -1840,7 +1826,7 @@
     try {
       const { data, error } = await supabaseClient
         .from('vouches')
-        .select('*')
+        .select('id,customer_name,game,rating,feedback,status,date_added')
         .eq('status', 'Approved')
         .order('date_added', { ascending: false })
         .limit(4);

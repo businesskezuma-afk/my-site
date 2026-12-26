@@ -1,0 +1,66 @@
+\ir support-db.sql
+create table auth.users(id uuid primary key,email_confirmed_at timestamptz,deleted_at timestamptz,banned_until timestamptz,raw_app_meta_data jsonb,raw_user_meta_data jsonb);
+create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;
+insert into auth.users values ('00000000-0000-0000-0000-000000000001',now(),null,null,'{"support_admin":true}','{"store_admin":true}');
+create table public.users(id bigint,email text,password text);
+create table public.settings(key text,value text);
+create table public.vouches(id serial,order_code text,customer_name text,status text,rating int,feedback text);
+create schema storage;
+create table storage.objects(bucket_id text);
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon,authenticated;
+grant all on storage.objects to anon,authenticated;
+create policy unsafe on storage.objects using(true);
+grant all on public.users,public.settings,public.accounts,public.vouches to anon,authenticated;
+grant select(password) on public.users to anon;
+create policy unsafe on public.users using(true);
+create policy unsafe on public.accounts using(true);
+insert into public.settings values('private','hidden'),('shop_status','open');
+insert into public.accounts values('hidden',1,'test','Hidden');
+insert into public.orders(order_id,status) values('test','Pending');
+insert into public.vouches(status,order_code) values('Approved','private');
+\ir ../supabase/migrations/20261228000000_customer_auth_rls.sql
+begin;
+set test.uid='00000000-0000-0000-0000-000000000001';
+set role anon;
+do $$begin
+  assert not has_column_privilege('public.users','password','select');
+  assert not has_table_privilege('public.orders','select');
+  assert not has_function_privilege('public.support_action(text,text,jsonb)','execute');
+  assert (select count(key) from public.settings)=1;
+  assert (select count(*) from public.accounts)=1;
+  assert not has_column_privilege('public.vouches','order_code','select');
+  begin insert into storage.objects values('images'); raise exception 'guest uploaded'; exception when insufficient_privilege then null; end;
+  begin insert into public.vouches(status) values('Approved'); raise exception 'published'; exception when insufficient_privilege then null; end;
+  insert into public.vouches(status,customer_name,feedback,rating) values('Pending','guest','test',5);
+  assert (select count(id) from public.vouches)=1;
+end $$;
+set role authenticated;
+do $$begin
+  assert not public.is_store_admin();
+  assert not has_table_privilege('public.users','update');
+  assert not has_table_privilege('public.messages','select');
+  assert (select count(*) from public.orders)=0;
+  update public.orders set status='Completed'; assert not found;
+  delete from public.accounts; assert not found;
+  update public.settings set value='bad'; assert not found;
+  update public.vouches set status='Approved'; assert not found;
+  begin insert into storage.objects values('images'); raise exception 'customer uploaded'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+update auth.users set raw_app_meta_data='{"store_admin":true}';
+set role authenticated;
+do $$begin
+  assert public.is_store_admin();
+  assert (select count(*) from public.orders)=1;
+  assert (select count(*) from public.accounts)=2;
+  assert (select count(id) from public.vouches)=2;
+  assert not has_column_privilege('public.orders','price','update');
+  assert has_column_privilege('public.orders','status','update');
+  insert into storage.objects values('images');
+end $$;
+reset role;
+update auth.users set raw_app_meta_data='{}';
+set role authenticated;
+do $$begin assert not public.is_store_admin(); assert (select count(*) from public.orders)=0; end $$;
+rollback;

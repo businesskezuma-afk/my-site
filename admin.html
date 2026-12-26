@@ -351,23 +351,22 @@
   const { createClient } = supabase;
   const supabaseUrl = 'https://ytrtivbepvpjbgdtuqrt.supabase.co';
   const supabaseKey = 'sb_publishable_qWOJctjWQouOqSzjek73pw_FYz7MbyS';
-  const supabaseClient = marketplaceClient(createClient, supabaseUrl, supabaseKey);
+  const supabaseClient = marketplaceClient(createClient, supabaseUrl, supabaseKey, true);
 
   let allOrdersData = [];
 
   async function checkSession() {
-    const { data: { session } } = await supabaseClient.auth.getSession();
-    if(session) {
-      document.getElementById('loginOverlay').style.display = 'none';
-      document.getElementById('adminContent').style.display = 'block';
-      loadAdminData();
-    }
+    const allowed = await verifiedAdmin(supabaseClient);
+    document.getElementById('loginOverlay').style.display = allowed ? 'none' : 'flex';
+    document.getElementById('adminContent').style.display = allowed ? 'block' : 'none';
+    if (allowed) loadAdminData();
+    return allowed;
   }
 
   async function handleLogin(e) {
     e.preventDefault();
     const email = document.getElementById('adminEmail').value.trim();
-    const password = document.getElementById('adminPassword').value.trim();
+    const password = document.getElementById('adminPassword').value;
     const btn = document.getElementById('loginBtn');
 
     btn.textContent = "LOGGING IN...";
@@ -379,13 +378,12 @@
         password: password,
       });
 
-      if (error) throw error;
-
-      document.getElementById('loginOverlay').style.display = 'none';
-      document.getElementById('adminContent').style.display = 'block';
-      loadAdminData();
-    } catch (err) {
-      alert("Login Error: " + err.message);
+      if (error || !await checkSession()) throw Error();
+    } catch {
+      await supabaseClient.auth.signOut({scope:'local'});
+      alert("Staff login unavailable or access denied.");
+    } finally {
+      document.getElementById('adminPassword').value = '';
       btn.textContent = "LOG IN";
       btn.disabled = false;
     }
@@ -628,9 +626,9 @@
             <td><span class="status-badge ${statusBadgeClass}">${escapeHTML(item.status)}</span></td>
             <td>
               <button type="button" class="btn edit-listing" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;">Edit</button>
-              <button class="btn" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" onclick="toggleStatus('${item.id}', '${item.status}')">${item.status === 'Available' ? 'Mark Sold' : 'Mark Available'}</button>
-              <button class="btn" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10; color: #ffbd2e; border-color: rgba(255,189,46,0.3);" onclick="toggleHideItem('${item.id}', '${item.status}')">${item.status === 'Hidden' ? 'Unhide' : 'Hide'}</button>
-              <button class="btn danger" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" onclick="deleteItem('${item.id}')">Delete</button>
+              <button class="btn" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" data-id="${escapeHTML(item.id)}" data-state="${escapeHTML(item.status)}" onclick="toggleStatus(this.dataset.id,this.dataset.state)">${item.status === 'Available' ? 'Mark Sold' : 'Mark Available'}</button>
+              <button class="btn" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10; color: #ffbd2e; border-color: rgba(255,189,46,0.3);" data-id="${escapeHTML(item.id)}" data-state="${escapeHTML(item.status)}" onclick="toggleHideItem(this.dataset.id,this.dataset.state)">${item.status === 'Hidden' ? 'Unhide' : 'Hide'}</button>
+              <button class="btn danger" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" data-id="${escapeHTML(item.id)}" onclick="deleteItem(this.dataset.id)">Delete</button>
             </td>
           </tr>
         `;
@@ -648,7 +646,7 @@
   async function loadVouchesAdmin() {
     const tbody = document.getElementById('vouchesTableBody');
     try {
-      const { data, error } = await supabaseClient.from('vouches').select('*').order('date_added', { ascending: false });
+      const { data, error } = await supabaseClient.from('vouches').select('id,customer_name,game,rating,feedback,status,date_added').order('date_added', { ascending: false });
       if(error) throw error;
 
       if(!data || data.length === 0) {
@@ -661,12 +659,12 @@
           <td>${escapeHTML(v.date_added)}</td>
           <td><b>${escapeHTML(v.customer_name)}</b></td>
           <td>${escapeHTML(v.game)}</td>
-          <td>${v.rating} ★</td>
+          <td>${escapeHTML(v.rating)} ★</td>
           <td style="max-width: 250px; word-break: break-word;">${escapeHTML(v.feedback)}</td>
           <td><span class="status-badge ${v.status === 'Approved' ? 'status-available' : 'status-pending'}">${escapeHTML(v.status)}</span></td>
           <td>
-            ${v.status === 'Pending' ? `<button class="btn primary" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" onclick="approveVouch('${v.id}')">Approve</button>` : ''}
-            <button class="btn danger" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" onclick="deleteVouch('${v.id}')">Delete</button>
+            ${v.status === 'Pending' ? `<button class="btn primary" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" data-id="${escapeHTML(v.id)}" onclick="approveVouch(this.dataset.id)">Approve</button>` : ''}
+            <button class="btn danger" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" data-id="${escapeHTML(v.id)}" onclick="deleteVouch(this.dataset.id)">Delete</button>
           </td>
         </tr>
       `).join('');
@@ -919,16 +917,7 @@
     return String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
   }
 
-  setInterval(async () => {
-    const {data, error} = await supabaseClient.auth.getSession();
-    if(error) console.error('Admin session refresh failed');
-    if(data?.session) {
-      loadOrdersAdmin();
-      loadInventoryAdmin();
-      loadVouchesAdmin();
-      loadOverviewStats();
-    }
-  }, 30000);
+  setInterval(checkSession,30000);
 </script>
 
 </body>

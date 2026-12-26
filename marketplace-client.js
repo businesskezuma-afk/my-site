@@ -1,16 +1,30 @@
-// Unconfigured non-production hosts may display the public catalog, never write to production.
 const liveStore = ['kezrblx.xyz','www.kezrblx.xyz'].includes(location.hostname)
-function marketplaceClient(createClient, url, key) {
-  if (window.kezSandbox) return createClient(kezSandbox.url,kezSandbox.key)
-  if (liveStore) return createClient(url,key)
-  return createClient(url,key,{
-    auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
-    global:{fetch:(input,options={})=>{
-      const path=new URL(input).pathname
-      if (!['GET','HEAD'].includes(options.method||'GET') ||
-          !/^\/rest\/v1\/(accounts|settings|vouches)$/.test(path))
-        return Promise.resolve(Response.json({message:'Read-only preview. Configure a test project.'},{status:403}))
-      return fetch(input,options)
+const storeConfigured = liveStore || !!window.kezSandbox
+function marketplaceClient(createClient, url, key, admin=false) {
+  const auth = {
+    storageKey: admin ? 'kez-staff' : 'kez-customer',
+    storage: admin ? sessionStorage : {
+      // Email confirmations may open in a new tab. Only share the PKCE verifier.
+      getItem: k => (k.endsWith('-code-verifier') ? localStorage : sessionStorage).getItem(k),
+      setItem: (k,v) => (k.endsWith('-code-verifier') ? localStorage : sessionStorage).setItem(k,v),
+      removeItem: k => (k.endsWith('-code-verifier') ? localStorage : sessionStorage).removeItem(k)
+    }, flowType:'pkce', detectSessionInUrl:false
+  }
+  if (liveStore) return createClient(url,key,{auth})
+  if (window.kezSandbox) return createClient(kezSandbox.url,kezSandbox.key,{auth})
+  return createClient('https://offline.invalid','offline',{
+    auth:{...auth,persistSession:false,autoRefreshToken:false},
+    global:{fetch:async (input,options={})=>{
+      if ((options.method||'GET')==='GET' && new URL(input).pathname.startsWith('/rest/'))
+        return Response.json([])
+      return Response.json({message:'Test database not connected.'},{status:403})
     }}
   })
+}
+
+async function verifiedAdmin(client, claim="store_admin") {
+  try {
+    const {data:{user},error}=await client.auth.getUser()
+    return !error && !!user?.email_confirmed_at && user.app_metadata?.[claim]===true
+  } catch { return false }
 }

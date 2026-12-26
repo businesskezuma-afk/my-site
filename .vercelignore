@@ -2,3 +2,4 @@ tests/
 supabase/
 SUPPORT.md
 AGENTS.md
+AUTH.md
