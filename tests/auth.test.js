@@ -31,5 +31,6 @@ test('verified staff claims are scoped and fail closed',async()=>{
 test('customer login never queries legacy credentials or persists a user row',()=>{
   const html=fs.readFileSync('index.html','utf8')
   assert.doesNotMatch(html,/from\(['"]users|setItem\(['"]custom_current_user/)
-  assert.match(html,/auth\.verifyOtp\([\s\S]*type:'recovery'[\s\S]*auth\.updateUser\(\{password\}\)/)
+  assert.ok(html.includes("data.redirectType==='recovery'"))
+  assert.ok(html.includes('currentUser.id!==recoveryId'))
 })

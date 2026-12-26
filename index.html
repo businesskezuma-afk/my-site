@@ -663,10 +663,6 @@
         <label>Email Address</label>
         <input type="email" id="authEmail" class="checkout-input" placeholder="you@example.com" required>
       </div>
-      <div id="codeGroup" class="checkout-form-group" hidden>
-        <label for="resetCode">Email verification code</label>
-        <input id="resetCode" class="checkout-input" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6,10}">
-      </div>
       <div class="checkout-form-group" id="passwordGroup">
         <label>Password</label>
         <input type="password" id="authPassword" class="checkout-input" placeholder="••••••••" required>
@@ -946,12 +942,12 @@
 
   const field = id => document.getElementById(id);
   const auth = supabaseClient.auth;
-  let mode = 'login', busy = false, recoveryEmail = '', revision = 0;
+  let mode = 'login', busy = false, recoveryId = '', revision = 0;
   const modes = {
     login:['Customer Login','Sign in with your verified email.','LOGIN NOW'],
     register:['Create Account','Use at least 12 characters and confirm your email.','REGISTER'],
-    forgot:['Reset Password','We’ll email a verification code if the account exists.','SEND CODE'],
-    reset:['Choose a new password','Enter your email code and a new password of at least 12 characters.','SAVE PASSWORD']
+    forgot:['Reset Password','We’ll email a reset link if the account exists.','SEND LINK'],
+    reset:['Choose a new password','Enter a new password of at least 12 characters.','SAVE PASSWORD']
   };
 
   function authView(next) {
@@ -962,7 +958,7 @@
     field('authSubtitle').textContent = storeConfigured ? subtitle : subtitle+' Preview only. Test database disconnected.';
     for (const [group,id,visible] of [
       ['nameGroup','authName',mode==='register'],['emailGroup','authEmail',mode!=='reset'],
-      ['passwordGroup','authPassword',mode!=='forgot'],['codeGroup','resetCode',mode==='reset']
+      ['passwordGroup','authPassword',mode!=='forgot']
     ]) {
       field(group).hidden = !visible;
       field(group).style.display = visible ? 'block':'none';
@@ -981,13 +977,14 @@
   function openAuthModal(){ if(!busy) authView('login'); }
   function closeAuthModal(){
     field('authForm').reset();
-    recoveryEmail = '';
+    recoveryId = '';
     field('authModal').style.display = 'none';
   }
   function showForgotPasswordView(){ if(!busy) authView('forgot'); }
   function toggleAuthMode(){ if(!busy) authView(mode==='login'?'register':'login'); }
 
   function clearCustomer(){
+    recoveryId = '';
     revision++;
     currentUser = null;
     closeDashboardModal();
@@ -1018,8 +1015,13 @@
     if(code){
       url.searchParams.delete('code');
       history.replaceState(null,'',url);
-      const {error} = await auth.exchangeCodeForSession(code);
+      const {error,data} = await auth.exchangeCodeForSession(code);
       if(error) return alert('Confirmation failed. Open the link in the original browser or sign in again.');
+      if(data.redirectType==='recovery' && data.session && await verifyCustomer() && data.user.id===currentUser.id){
+        recoveryId = currentUser.id;
+        authView('reset');
+      }
+      return;
     }
     await verifyCustomer();
   }
@@ -1034,15 +1036,15 @@
     const password = field('authPassword').value;
     try {
       if(mode==='forgot'){
-        const {error} = await auth.resetPasswordForEmail(email);
+        const {error} = await auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/'});
         if(error && error.status!==400) throw Error();
-        recoveryEmail = email;
-        authView('reset');
+        authView('login');
+        alert('If registered, open the reset link in this same browser.');
         return;
       }
       if(mode==='reset'){
-        const {error,data} = await auth.verifyOtp({email:recoveryEmail,token:field('resetCode').value.trim(),type:'recovery'});
-        if(error || !data.session || !await verifyCustomer() || currentUser.id!==data.user.id) throw Error();
+        if(!recoveryId || !await verifyCustomer() || currentUser.id!==recoveryId) throw Error();
+        recoveryId = '';
         try {
           if((await auth.updateUser({password})).error) throw Error();
         } finally {
@@ -1065,7 +1067,7 @@
       showToast('Signed in successfully.');
     } catch {
       field('authPassword').value = '';
-      alert('Unable to complete request. Check your credentials, code or password requirements and try again.');
+      alert('Unable to complete request. Check your credentials or password requirements and try again.');
     } finally {
       busy = false;
       field('authSubmitBtn').disabled = !storeConfigured;
