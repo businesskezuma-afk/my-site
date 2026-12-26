@@ -1,0 +1,9 @@
+Confirm your email
+
+Confirm your KEZRBLX Marketplace email to finish creating your account.
+
+Confirm email • {{ .SiteURL }}#type=signup&token_hash={{ .TokenHash }}
+
+Need help? Visit KEZRBLX and select Live Support.
+
+{{ .SiteURL }}

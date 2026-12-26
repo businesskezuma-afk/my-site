@@ -3,3 +3,7 @@ supabase/
 SUPPORT.md
 AGENTS.md
 AUTH.md
+scripts/
+.env*
+EMAIL.md
+EMAIL-TESTS.md

@@ -1,4 +1,4 @@
-const liveStore = ['kezrblx.xyz','www.kezrblx.xyz'].includes(location.hostname)
+const liveStore = ['kezrblx.xyz','www.kezrblx.xyz','kezrblx.vercel.app'].includes(location.hostname)
 const storeConfigured = liveStore || !!window.kezSandbox
 function marketplaceClient(createClient, url, key, admin=false) {
   const auth = {
@@ -8,7 +8,7 @@ function marketplaceClient(createClient, url, key, admin=false) {
       getItem: k => (k.endsWith('-code-verifier') ? localStorage : sessionStorage).getItem(k),
       setItem: (k,v) => (k.endsWith('-code-verifier') ? localStorage : sessionStorage).setItem(k,v),
       removeItem: k => (k.endsWith('-code-verifier') ? localStorage : sessionStorage).removeItem(k)
-    }, flowType:'pkce', detectSessionInUrl:false
+    }, autoRefreshToken:true, persistSession:true, flowType:'pkce', detectSessionInUrl:false
   }
   if (liveStore) return createClient(url,key,{auth})
   if (window.kezSandbox) return createClient(kezSandbox.url,kezSandbox.key,{auth})
