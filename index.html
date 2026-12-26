@@ -440,8 +440,18 @@
     .hero-banner-card { border-radius: 12px; }
   }
 </style>
+<link rel="stylesheet" href="storefront.css">
 </head>
 <body>
+<header class="store-nav">
+<div class="nav-inner">
+<a class="brand" href="#"><span class="brand-mark">K</span>KEZ<span>RBLX</span></a>
+<nav class="nav-links">
+<a href="#catalog">Marketplace</a>
+<a href="#reviews">Reviews</a>
+<a href="#faq">FAQ</a>
+<a href="#support">Support</a>
+</nav>
 
 <div class="top-controls-wrapper">
   <select id="currencySelect" class="currency-select" onchange="changeCurrency(this.value)" title="Select Currency">
@@ -453,6 +463,8 @@
     🌙 Dark Mode
   </button>
 </div>
+
+</div></header>
 
 <!-- TOAST NOTIFICATION CONTAINER -->
 <div id="toastContainer"></div>
@@ -468,19 +480,11 @@
 </div>
 
 <div class="hero-showcase">
-  <div class="hero-banner-card">
-    <img src="kezuma.webp" width="2172" height="724" fetchpriority="high" alt="KEZUMA Gaming &amp; Digital Marketplace — Roblox, Minecraft and Digital Goods">
-    <div class="hero-overlay-gradient"></div>
-    <div class="hero-badge-float">
-      <span>🚀</span> KEZRBLX STORE • OFFICIAL MARKETPLACE
-    </div>
-  </div>
-</div>
-
-<div class="container">
   <div class="header">
-    <h1>DIGITAL & GAMING <span>MARKETPLACE</span></h1>
+    <div class="hero-eyebrow">KEZRBLX STORE</div>
+    <h1>Digital &amp; gaming <span>marketplace.</span></h1>
     <p>Find available Roblox, Minecraft, and Digital Accounts quickly and easily.</p>
+    <a class="hero-cta" href="#catalog">Browse marketplace →</a>
     <div class="status-badges-row">
       <div id="onlineBadgeContainer" class="online-badge">
         <span id="onlineDot" class="online-dot"></span>
@@ -493,7 +497,16 @@
       </div>
     </div>
   </div>
+  <div class="hero-banner-card">
+    <img src="kezuma.webp" width="2172" height="724" fetchpriority="high" alt="KEZUMA Gaming &amp; Digital Marketplace — Roblox, Minecraft and Digital Goods">
+    <div class="hero-overlay-gradient"></div>
+    <div class="hero-badge-float">
+      KEZRBLX STORE • OFFICIAL MARKETPLACE
+    </div>
+  </div>
+</div>
 
+<div class="container">
   <div class="trust-badges-grid">
     <div class="trust-badge-card">
       <div class="trust-icon">🛡️</div>
@@ -523,6 +536,7 @@
     <span id="tickerText">🔥 Juan D. successfully purchased Roblox Blox Fruits account via GCash!</span>
   </div>
 
+  <div class="catalog-heading" id="catalog"><h2>Browse listings</h2><span>Live inventory</span></div>
   <div class="search-section">
     <div class="search-row">
       <div class="search-box">
@@ -574,7 +588,7 @@
     </div>
   </div>
 
-  <div class="faq-section">
+  <div class="faq-section" id="faq">
     <div class="faq-title">❓ Frequently Asked Questions (FAQ)</div>
     <div class="faq-grid">
       <div class="faq-item">
@@ -596,7 +610,7 @@
     </div>
   </div>
 
-  <div class="vouches-section">
+  <div class="vouches-section" id="reviews">
     <div class="vouches-top-row">
       <div class="vouches-title">💬 CUSTOMER VOUCHES & REVIEWS</div>
       <div class="vouch-action-btns">
@@ -609,7 +623,7 @@
     </div>
   </div>
 
-  <div class="important-box">
+  <div class="important-box" id="support">
     <div class="important-content">
       <div class="important-title">⚠️ IMPORTANT</div>
       <div class="important-text">
@@ -2005,7 +2019,7 @@
             ${priceHtml}
           </div>
         </div>
-        <button class="buy-btn" onclick="openCheckoutModal('${safeId}')">🛒 BUY NOW</button>
+        <button class="buy-btn" onclick="openCheckoutModal('${safeId}')">View details & checkout →</button>
       </div>
     `;
   }
