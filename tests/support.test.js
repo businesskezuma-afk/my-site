@@ -78,3 +78,17 @@ test('frontend has no server secrets or chat HTML sinks',()=>{
     for(const m of s.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(m[1])
   }
 })
+
+test('customer principal is bound to verified token, forged body owner is ignored',async()=>{
+  const id=randomUUID()
+  for(const valid of [true,false]){
+    const r=await call({op:'history',owner:'staff:fake'},async(url,opt)=>{
+      if(url.endsWith('/user'))return Response.json({id,email_confirmed_at:valid?'confirmed':null})
+      const q=JSON.parse(opt.body)
+      if(q.op==='limit')return Response.json(true)
+      assert.equal(q.principal,'customer:'+id)
+      return Response.json([])
+    },{authorization:'Bearer '+randomUUID()})
+    assert.equal(r.code,valid?200:403)
+  }
+})

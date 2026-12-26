@@ -1,6 +1,7 @@
 // Only same-origin calls. A support session is independent of the legacy marketplace profile.
 const Support = (() => {
   const $ = id => document.getElementById(id)
+  let generation=0
   let ready, channel, topic, timer, active, refreshTimer, pending, busy=false, reading=false, dirty=false
   const admin = !!$('adminReplyInput')
   const offline = !liveStore && !window.kezSandbox
@@ -16,10 +17,10 @@ const Support = (() => {
   }
   async function post(data){
     const headers={'Content-Type':'application/json','X-Kez-Support':'1'}
-    if(data.staff){
+    if(data.staff || !['init','logout'].includes(data.op)){
       const {data:{session},error}=await supabaseClient.auth.getSession()
-      if(error||!session)throw Error('Sign in through the admin panel.')
-      headers.Authorization='Bearer '+session.access_token
+      if(error || (data.staff&&!session))throw Error('Sign in again.')
+      if(session)headers.Authorization='Bearer '+session.access_token
     }
     let res
     try{
@@ -98,9 +99,9 @@ const Support = (() => {
         if(!list.some(t=>t.id===active))active=null
         if(!active){render({});if(!busy&&!pending)note.textContent='';return}
       }
-      const target=active
+      const current=generation, target=active
       const data=await call({op:'read',staff:admin,thread:target})
-      if(target===active && (admin||$('chatPopupBox').style.display==='flex'))render(data)
+      if(current===generation && (admin||$('chatPopupBox').style.display==='flex'))render(data)
       if(!busy&&!pending){note.textContent='';$('supportRetry').hidden=true}
     }catch(e){
       note.textContent=e.message
@@ -186,9 +187,13 @@ const Support = (() => {
       timer=setInterval(refresh,12000)
     }
   }
-  return {call,toggle,async logout(){
-    await post({op:'logout'})
+  function resetView(){
+    generation++
     ready=null;pending=null
-    if(input){input.value='';render({});if($('chatPopupBox').style.display==='flex')toggle()}
+    if(input&&!admin){input.value='';render({});if($('chatPopupBox').style.display==='flex')toggle()}
+  }
+  return {call,toggle,resetView,async logout(){
+    resetView()
+    await post({op:'logout'})
   }}
 })()
