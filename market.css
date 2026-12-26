@@ -1,0 +1,17 @@
+.kbar,.kline{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}
+.kpanel,.kbar{background:linear-gradient(120deg,#101d18,#0c1211);padding:16px;border:1px solid #263e33;border-radius:16px;color:#ecfff5;text-align:left;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.kpanel input,.kbar input,.kpanel select,.kpanel textarea,.kbtn,.kbar button{background:#080f0d;border:1px solid #375346;border-radius:10px;color:#effff8;padding:10px;max-width:100%;font:inherit}
+.kpanel label,.kbar label{display:grid;gap:5px;font-size:13px;color:#c4d9ce;min-width:0}
+.kbar label:has([type=checkbox]){display:flex;align-items:center}
+.kbar input[type=number]{width:110px}
+.kbtn,.kbar button{cursor:pointer;color:#76f9ae;font-weight:650}
+.kbtn:hover,.kbar button:hover{background:#173528}
+.kstock{display:inline-block;background:#113928;color:#74fcaf;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:700}
+.kstock.low{color:#ffd184;background:#412d11}.kstock.out{background:#402028;color:#ffb0b9}
+.kpanel p{white-space:pre-wrap;overflow-wrap:anywhere}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:12px}
+.kline{border-top:1px solid #254033;padding-top:12px}
+.kline strong{flex:1;min-width:125px}
+button:disabled{cursor:not-allowed;opacity:.58}
+:focus-visible{outline:2px solid #63f493;outline-offset:3px}
+@media(max-width:540px){.kbar{padding:10px;gap:8px}.kbar input[type=number]{width:84px}.kpanel{padding:12px}.kbar button,.kbtn{min-height:42px}}
