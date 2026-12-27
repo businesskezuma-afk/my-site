@@ -6,20 +6,21 @@ const browser=await chromium.launch({channel:'msedge'})
 try{
  const p=await browser.newPage({serviceWorkers:'block'})
  p.setDefaultTimeout(5000)
- const errors=[];p.on('pageerror',e=>console.log(e.message));p.on('dialog',d=>console.log(d.message()))
+ const errors=[],alerts=[];p.on('pageerror',e=>console.log(e.message));p.on('dialog',d=>console.log(d.message()))
  p.on('pageerror',e=>errors.push(e.message))
- p.on('dialog',async d=>{errors.push(d.message());await d.dismiss()})
+ p.on('dialog',async d=>{alerts.push(d.message());await d.dismiss()})
  await p.routeWebSocket(/.*/,s=>s.close())
- let rows=[];let stock=5,state=null,key=randomUUID(),image=null,session='',uploaded=false
- const items=()=>[{id:'LAB-ITEM',title:'Sandbox fruit',price:30,units:stock,available:stock,reserved:0},{id:'LAB-GEM',title:'Sandbox gem',price:45,units:25,available:25,reserved:0}]
+ let rows=[];let gem=25,stock=5,state=null,key=randomUUID(),image=null,session='',uploaded=false
+ const items=()=>[{id:'LAB-ITEM',title:'Sandbox fruit',price:30,units:stock,available:stock,reserved:0},{id:'LAB-GEM',title:'Sandbox gem',price:45,units:gem,available:gem,reserved:0}]
  const api=handler({VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feature/marketplace-inventory-ui-upgrade',INVENTORY_LAB_ACCESS:'sb_publishable_test:'+randomUUID()},async(url,opt)=>{
   if(url.includes('/storage/')){assert.equal(opt.body.toString('ascii',8,16),'WEBPVP8 ');uploaded=true;return Response.json({})}
   if(url.endsWith('kez_lab_staff')){assert(opt.headers.authorization.startsWith('Bearer '));return Response.json({key})}
   const {action,qty,rid_in:rid}=JSON.parse(opt.body)
   if(action==='prepare')return Response.json({key})
   if(action==='publish')image=key
+  if(action==='checkout'&&qty>stock)return Response.json({error:'unavailable'})
   if(action==='checkout'){stock-=qty;state='held'}
-  if(action==='cancel'){stock=5;state='cancelled'}
+  if(action==='cancel'){stock+=2;state='cancelled'}
   return Response.json({items:items(),available:stock,state,code:rid,quantity:2,total:60,expires:new Date(Date.now()+45000),image})
  })
  await p.route('**/*',async r=>{
@@ -31,8 +32,11 @@ try{
     if(u.pathname==='/auth/v1/token')return r.fulfill({json:{access_token:randomUUID(),refresh_token:randomUUID(),expires_in:3600,token_type:'bearer',user}})
     if(u.pathname==='/auth/v1/user')return r.fulfill({json:user})
     if(u.pathname==='/rest/v1/rpc/kez_lab_catalog'){
-      const {qty:desired,expected}=req.postDataJSON()
-      if(desired!==undefined){assert.equal(expected,stock);stock=desired}
+      const {qty:desired,expected,sku_id}=req.postDataJSON()
+      if(desired!==undefined){
+        if(sku_id==='LAB-GEM'){assert.equal(expected,gem);gem=desired}
+        else{assert.equal(sku_id,'LAB-ITEM');assert.equal(expected,stock);stock=desired}
+      }
       return r.fulfill({json:{items:items()}})
     }
     if(u.pathname==='/rest/v1/rpc/kez_lab_staff'){
@@ -79,6 +83,13 @@ try{
  await p.evaluate(()=>window.scrollTo(0,0))
  await p.getByLabel('Inventory item').selectOption('LAB-GEM')
  await p.getByText('25 total · 0 reserved · 25 available').waitFor()
+ await units.fill('38')
+ await p.getByText('Save stock',{exact:true}).click()
+ await p.getByText('38 total · 0 reserved · 38 available').waitFor()
+ assert.equal(gem,38)
+ assert.equal(stock,5)
+ await p.getByLabel('Inventory item').selectOption('LAB-ITEM')
+ await p.getByText('5 total · 0 reserved · 5 available').waitFor()
  await shot('multi')
  await p.fill('#itemId','LAB-TEST')
  await p.fill('#itemPrice','60')
@@ -98,16 +109,28 @@ try{
  await p.goto('https://test.invalid/index.html')
  await p.getByText('5 in stock').first().waitFor()
  await p.locator('#accountGrid .buy-btn').first().click()
+ // Another checkout takes two units while this modal is open.
+ await p.fill('#units','5')
+ stock=3
+ await p.click('#placeOrderBtn')
+ await p.locator('#checkoutItemPreviewContent .kstock').filter({hasText:'3 available'}).waitFor()
+ assert.equal(await p.inputValue('#units'),'5')
+ assert.equal(await p.getAttribute('#units','max'),'3')
+ assert(await p.isDisabled('#placeOrderBtn'))
+ assert.equal(stock,3)
+ assert.equal(gem,38)
+ await shot('conflict')
  await p.fill('#units','2')
  await shot('checkout')
  await p.click('#placeOrderBtn')
  await p.locator('#releaseTest').waitFor()
- assert.equal(stock,3)
- await p.locator('#checkoutItemPreviewContent .kstock').filter({hasText:'3 available'}).waitFor()
+ assert.equal(stock,1)
+ await p.locator('#checkoutItemPreviewContent .kstock').filter({hasText:'1 available'}).waitFor()
  await shot('hold')
  await p.click('#releaseTest')
- await p.getByText('cancelled · 5 available',{exact:true}).waitFor()
- assert.equal(stock,5)
+ await p.getByText('cancelled · 3 available',{exact:true}).waitFor()
+ assert.equal(stock,3)
+ assert.deepEqual(alerts,['Stock changed. Check the updated quantity before trying again.'])
  assert.deepEqual(errors,[])
  console.log('Isolated admin upload, storefront, quantity, hold, cancel, responsive UI passed')
 }finally{await browser.close()}

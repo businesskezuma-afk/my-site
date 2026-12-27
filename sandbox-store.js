@@ -10,6 +10,11 @@ const SandboxStore=(()=>{
    const r=await fetch('/api/inventory',{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(25000),
     headers,body:JSON.stringify({action,...fields})})
    const data=await r.json()
+   if(action==='checkout'&&r.status===409){
+     try{await refresh()}
+     catch{throw Error('Stock changed. Reload to check availability before trying again.')}
+     throw Error('Stock changed. Check the updated quantity before trying again.')
+   }
    if(!r.ok)throw Error(data.error||'Sandbox unavailable')
    return data
  }
