@@ -13,7 +13,7 @@ function deliver(type){
   inbox.set(type,html.match(/href="([^"]+token_hash=[^"]+)"/)[1])
   issued.add(type+token)
 }
-let stock=25,staff=false
+let stock=25,staff=false,unread=1,profile={}
 const calls=[],errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 p.on('dialog',d=>d.accept())
@@ -24,9 +24,18 @@ if(u.host==='cdn.jsdelivr.net')return r.fulfill({path:'node_modules/@supabase/su
 if(u.hostname.endsWith('supabase.co'))errors.push('live request')
 if(u.hostname!=='test.invalid')return r.abort()
 if(u.pathname==='/api/browser-config')return r.fulfill({contentType:'application/javascript',body:'window.kezSandbox='+(configured?JSON.stringify({url:'https://test.invalid',key:'test'}):'null')})
+if(u.pathname==='/api/support'){
+ const {op}=r.request().postDataJSON()
+ return r.fulfill({json:op==='history'?[{order_id:'ORD-TEST-1024',game:'Blox Fruits',payment_method:'GCash',status:'Processing',quantity:2,unit_price:30,price:'₱60',inventory_state:'held',item_id:'ITEM-TEST',placed_at:'2026-12-26'}]:{}})
+}
+if(u.pathname==='/rest/v1/rpc/kez_inbox'){
+ if(r.request().postDataJSON().mark!==null)unread=0
+ return r.fulfill({json:{count:unread,rows:[{id:1,kind:'Order placed',reference:'ORD-TEST-1024',happened:'2026-12-26',unread:!!unread}]}})
+}
 if(u.pathname.startsWith('/auth/')){
+ if(r.request().method()==='PUT')Object.assign(profile,r.request().postDataJSON().data||{})
 calls.push(u.pathname)
-const user={id:'test',email:'tester@example.invalid',email_confirmed_at:'2026-01-01',app_metadata:staff?{store_admin:true}:{},user_metadata:{support_admin:true,full_name:'Tester'}}
+const user={id:'test',email:'tester@example.invalid',email_confirmed_at:'2026-01-01',app_metadata:staff?{store_admin:true}:{},user_metadata:{...profile,support_admin:true,full_name:'Tester'}}
 if(u.pathname.endsWith('/signup')){deliver('signup');return r.fulfill({json:user})}
 if(u.pathname.endsWith('/verify')){
  const {type,token_hash}=r.request().postDataJSON()
@@ -90,6 +99,28 @@ await p.click('#authSubmitBtn')
 await p.locator('#authModal').waitFor({state:'hidden'})
 await p.click('#authNavBtn')
 await p.locator('#dashboardModal').waitFor({state:'visible'})
+await p.locator('#orderCounts strong').first().waitFor()
+assert.equal(await p.locator('#orderCounts strong').first().textContent(),'1')
+for(const width of [390,1440]){
+ await p.setViewportSize({width,height:920})
+ for(const [tab,name] of [['Orders','orders'],['Profile','profile'],['Inbox','notifications']]){
+  await p.click('#tabBtn'+tab)
+  if(tab==='Inbox')await p.getByText('Order placed',{exact:true}).waitFor()
+  console.log(name,width,await p.locator('#dashboardModal .modal-box').evaluate(e=>[e.clientWidth,e.scrollWidth,...Array.from(e.querySelectorAll('*')).filter(n=>n.getBoundingClientRect().right>e.getBoundingClientRect().right+1).map(n=>n.id||n.className).slice(0,6)]))
+  assert(await p.locator('#dashboardModal .modal-box').evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+  await p.screenshot({path:'../'+name+'-'+width+'.png'})
+ }
+}
+await p.getByText('Mark all read',{exact:true}).click()
+await p.waitForFunction(()=>document.getElementById('inboxCount').textContent==='0')
+await p.click('#tabBtnProfile')
+await p.fill('#robloxName','TestPlayer')
+await p.locator('#dashTabProfile form button[type=submit]').click()
+await p.waitForFunction(()=>document.getElementById('dashUserName').textContent==='Tester')
+await p.click('#dashboardModal .modal-close')
+await p.click('#authNavBtn')
+await p.click('#tabBtnProfile')
+assert.equal(await p.inputValue('#robloxName'),'TestPlayer')
 await p.goto('https://test.invalid/?stock')
 await p.getByText('25 in stock').first().waitFor()
 stock=10

@@ -15,3 +15,39 @@
 button:disabled{cursor:not-allowed;opacity:.58}
 :focus-visible{outline:2px solid #63f493;outline-offset:3px}
 @media(max-width:540px){.kbar{padding:10px;gap:8px}.kbar input[type=number]{width:84px}.kpanel{padding:12px}.kbar button,.kbtn{min-height:42px}}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(106px,1fr));gap:10px;margin:14px 0}
+.stats>div{border:1px solid #274236;border-radius:14px;padding:15px;background:linear-gradient(145deg,#132820,#0b1211);min-width:0;overflow-wrap:anywhere}
+.stats strong{display:block;color:#a2fcd0;font-size:24px;font-weight:760;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.stats span,.notice p{font-size:12px;color:#aebdb8}
+.notice{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #334239;padding:14px;color:#eaf5ed;background:#111a17;overflow-wrap:anywhere}
+.notice.fresh{box-shadow:inset 3px 0 #33ed90;background:#163024}
+.notice>div{flex:1;min-width:120px}
+#inboxRows{overflow:auto;max-height:45vh;border-radius:12px}
+.timeline{padding:10px 0;font-size:13px;line-height:1.6}
+.timeline ol{padding-left:20px}
+#dashboardModal .modal-box{max-width:820px!important;overflow-wrap:anywhere}
+#dashboardModal .dashboard-tabs{display:flex;flex-wrap:wrap;gap:5px}
+#dashboardModal .dash-tab-btn{flex:auto;padding:11px 8px;min-width:95px}
+#dashboardModal .dashboard-header-card{background:linear-gradient(120deg,#0c211b,#164730);border:1px solid #346547;color:#fff;padding:20px;border-radius:18px}
+#dashboardModal .dashboard-user-info{min-width:0}
+#dashboardModal #dashUserEmail{color:#c4d6cc;margin:4px 0}
+#dashboardModal #dashUserName{color:#fff;letter-spacing:-.04em}
+#dashboardModal details{margin:12px 0}
+#dashboardModal summary{cursor:pointer;font-weight:650}
+#dashboardModal .kbtn{font-size:13px;margin:4px}
+#dashboardModal #userOrdersList{max-height:45vh!important}
+#dashboardModal .chat-order-card{flex-wrap:wrap;overflow-wrap:anywhere}
+#dashboardModal .kbar{margin:4px 0 14px}
+#dashboardModal .kbar label{flex:1}
+#dashboardModal .kpanel label:has([type=checkbox]){display:flex}
+#dashboardModal .chat-order-header{flex-wrap:wrap}
+#dashboardModal .chat-order-val{min-width:0}
+@media(max-width:540px){.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stats>div{padding:10px}.stats strong{font-size:19px}.stats span{font-size:11px}#dashboardModal .dashboard-header-card{padding:12px}#dashboardModal .dashboard-avatar{flex-shrink:0}#dashboardModal .modal-box{width:100%!important}#dashboardModal .kbar label{flex-basis:100%}}
+.kgrid label,.kpanel label{grid-template-columns:minmax(0,1fr)}.kpanel input,.kbar input,.kpanel textarea,.kpanel select{min-width:0;box-sizing:border-box}
+@media(max-width:540px){.kgrid{grid-template-columns:minmax(0,1fr)}}
+.kbar select{font:inherit;min-width:0;width:100%;border:1px solid #375346;color:#effff8;padding:10px;background:#080f0d;border-radius:10px}
+#dashboardModal .kline a{color:var(--green-light)}
+#dashboardModal .dashboard-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#dashboardModal .dash-tab-btn{min-width:0}
+@media(max-width:540px){#dashboardModal .dashboard-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
