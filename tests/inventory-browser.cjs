@@ -10,7 +10,7 @@ try{
  p.on('pageerror',e=>errors.push(e.message))
  p.on('dialog',async d=>{alerts.push(d.message());await d.dismiss()})
  await p.routeWebSocket(/.*/,s=>s.close())
- let held=0,rows=[];let gem=25,stock=5,state=null,key=randomUUID(),image=null,session='',uploaded=false
+ let conflict,held=0,rows=[];let gem=25,stock=5,state=null,key=randomUUID(),image=null,session='',uploaded=false
  const items=()=>[{id:'LAB-ITEM',title:'Sandbox fruit',price:30,units:stock,available:stock-held,reserved:held},{id:'LAB-GEM',title:'Sandbox gem',price:45,units:gem,available:gem,reserved:0}]
  const api=handler({VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feature/marketplace-inventory-ui-upgrade',INVENTORY_LAB_ACCESS:'sb_publishable_test:'+randomUUID()},async(url,opt)=>{
   if(url.includes('/storage/')){assert.equal(opt.body.toString('ascii',8,16),'WEBPVP8 ');uploaded=true;return Response.json({})}
@@ -32,7 +32,12 @@ try{
     const user={id:key,email:'test@example.com',email_confirmed_at:new Date().toISOString()}
     if(u.pathname==='/auth/v1/token')return r.fulfill({json:{access_token:randomUUID(),refresh_token:randomUUID(),expires_in:3600,token_type:'bearer',user}})
     if(u.pathname==='/auth/v1/user')return r.fulfill({json:user})
+    if(u.pathname==='/rest/v1/rpc/kez_lab_payment_status'){
+      assert.deepEqual(req.postDataJSON(),{order_ref:key,item_ref:'LAB-ITEM'})
+      return r.fulfill({json:conflict})
+    }
     if(u.pathname==='/rest/v1/rpc/kez_lab_catalog'){
+      if(req.postDataJSON().action==='reject'){held=0;return r.fulfill({status:400,json:{message:'Inactive'}})}
       if(req.postDataJSON().action==='queue')return r.fulfill({json:held?[{id:key,sku:'LAB-ITEM',qty:held,total:30*held,reported:false}]:[]})
       const {qty:desired,expected,sku_id}=req.postDataJSON()
       if(desired!==undefined){
@@ -100,6 +105,20 @@ try{
  await p.getByText('5 total · 2 reserved · 3 available').waitFor()
  assert.equal(await units.inputValue(),'9')
  await shot('payment')
+ for(const [state,message] of [['verified','cannot be cancelled. Payment is already verified.'],['cancelled','was already cancelled.'],['expired','has expired.'],['active','Could not confirm']]){
+   conflict=state
+   held=2
+   await p.getByText('Refresh test orders').click()
+   await p.getByText('Cancel test order',{exact:true}).click()
+   const notice=p.getByText(message,{exact:false})
+   await notice.waitFor()
+   assert((await notice.textContent()).includes('LAB-'+key.replaceAll('-','').slice(0,12).toUpperCase()))
+   await p.getByText('5 total · 0 reserved · 5 available').waitFor()
+   if(state==='verified'){
+     await notice.scrollIntoViewIfNeeded()
+     await shot('verified-cancellation')
+   }
+ }
  held=0
  await p.getByText('Refresh stock',{exact:true}).click()
  await p.getByText('5 total · 0 reserved · 5 available').waitFor()

@@ -126,6 +126,17 @@ const SandboxStore=(()=>{
      Activity.make('small','Total includes reservations. Refresh after 45 seconds to check expired holds.'))
    const queue=Activity.make('div',''),status=Activity.make('p','')
    status.setAttribute('role','status')
+   const orderCode=id=>'LAB-'+id.replaceAll('-','').slice(0,12).toUpperCase()
+   async function explainConflict(order,action){
+     const {data,error}=await staff.rpc('kez_lab_payment_status',{order_ref:order.id,item_ref:order.sku})
+     const code=orderCode(order.id)
+     if(!error){
+       if(data==='verified')return code+(action==='reject'?' cannot be cancelled. Payment is already verified.':' already has a verified payment.')
+       if(data==='cancelled')return code+' was already cancelled.'
+       if(data==='expired')return code+' has expired. Check stock before placing a new order.'
+     }
+     return 'Could not confirm '+code+'. Refresh orders before retrying.'
+   }
    let working=false
    async function payments(action='queue',order){
      if(working||busy)return
@@ -135,15 +146,14 @@ const SandboxStore=(()=>{
      try{
        if(order){
          const result=await staff.rpc('kez_lab_catalog',{action,sku_id:order.sku,rid_in:order.id})
-         if(result.error)throw Error()
-         status.textContent='Simulation · '+result.data+' · '+order.sku+' · '+order.qty+' units'
+         status.textContent=result.error?await explainConflict(order,action):'Simulation · '+result.data+' · '+order.sku+' · '+order.qty+' units'
        }
        await sync(false,true)
        const {data,error}=await staff.rpc('kez_lab_catalog',{action:'queue'})
        if(error||!Array.isArray(data))throw Error()
        if(!order)status.textContent=data.length+' active reservations'
        for(const row of data){
-         const code='LAB-'+row.id.replaceAll('-','').slice(0,12).toUpperCase()
+         const code=orderCode(row.id)
          const box=Activity.make('div','','kpanel')
          box.append(Activity.make('p',code+' · '+row.sku+' · '+row.qty+' units · ₱'+row.total))
          if(row.reported)box.append(Activity.button('Verify simulated payment',()=>payments('verify',row)))
@@ -151,7 +161,7 @@ const SandboxStore=(()=>{
          box.append(Activity.button('Cancel test order',()=>payments('reject',row)))
          queue.append(box)
        }
-     }catch{status.textContent='Check stock and refresh orders. The reservation may have expired.'}
+     }catch{status.textContent='Could not refresh payment details. Check your staff session and refresh orders.'}
      finally{working=false}
    }
    panel.append(Activity.make('h2','Simulated payments'),Activity.button('Refresh test orders',()=>payments()),status,queue)
