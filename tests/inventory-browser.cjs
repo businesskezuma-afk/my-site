@@ -29,6 +29,11 @@ try{
     const user={id:key,email:'test@example.com',email_confirmed_at:new Date().toISOString()}
     if(u.pathname==='/auth/v1/token')return r.fulfill({json:{access_token:randomUUID(),refresh_token:randomUUID(),expires_in:3600,token_type:'bearer',user}})
     if(u.pathname==='/auth/v1/user')return r.fulfill({json:user})
+    if(u.pathname==='/rest/v1/rpc/kez_lab_quantity'){
+      const {desired,expected}=req.postDataJSON()
+      if(desired!==undefined){assert.equal(expected,stock);stock=desired}
+      return r.fulfill({json:{total:stock,reserved:0,available:stock}})
+    }
     if(u.pathname==='/rest/v1/rpc/kez_lab_staff'){
       const {entry,op}=req.postDataJSON()
       if(!req.headers().authorization?.startsWith('Bearer ')||req.headers().authorization.includes('sb_publishable'))return r.fulfill({status:403,json:{message:'Denied'}})
@@ -63,6 +68,15 @@ try{
  await p.fill('#adminEmail','test@example.com')
  await p.fill('#adminPassword',randomUUID())
  await p.click('#loginBtn')
+ const units=p.getByLabel(/Total unsold units/)
+ for(const n of [0,4,5]){
+   await units.fill(String(n))
+   await p.getByText('Save stock',{exact:true}).click()
+   await p.getByText(n+' total · 0 reserved · '+n+' available',{exact:true}).waitFor()
+   assert.equal(stock,n)
+ }
+ await p.evaluate(()=>window.scrollTo(0,0))
+ await shot('quantity')
  await p.fill('#itemId','LAB-TEST')
  await p.fill('#itemPrice','60')
  await p.fill('#itemAccount','Sandbox demo')

@@ -412,7 +412,7 @@
     document.getElementById('adminContent').style.display = allowed ? 'block' : 'none';
     if (allowed && !document.getElementById('overview').dataset.ready) {
       document.getElementById('overview').dataset.ready='yes';
-      if(lab)await loadInventoryAdmin();else {Operations.init();loadAdminData();}
+      if(lab){SandboxStore.showStock();await loadInventoryAdmin()}else {Operations.init();loadAdminData();}
       const {data}=await supabaseClient.auth.getUser();
       document.getElementById('staffEmail').textContent=data.user?.email||'';
     } else if(!allowed && document.getElementById('overview').dataset.ready) location.reload();

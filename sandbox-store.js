@@ -73,7 +73,45 @@ const SandboxStore=(()=>{
    })
    return (await call('upload',{image})).image
  }
- let staff
+ let staff,staffBar
+ function quantityPanel(bar){
+   const panel=Activity.make('section','','kpanel')
+   const label=Activity.make('label','Total unsold units (0–5) ')
+   const input=document.createElement('input')
+   Object.assign(input,{type:'number',min:'0',max:'5',step:'1',required:true,className:'form-control'})
+   label.append(input)
+   const summary=Activity.make('p','Loading stock…'),note=Activity.make('p','')
+   note.setAttribute('role','status')
+   let expected=null,busy=false
+   const save=Activity.button('Save stock',()=>sync(true))
+   const reload=Activity.button('Refresh stock',()=>sync(false))
+   async function sync(write){
+     if(busy||write&&(!input.reportValidity()||expected===null))return
+     busy=true
+     input.disabled=save.disabled=reload.disabled=true
+     note.textContent=write?'Saving…':'Refreshing…'
+     try{
+       const {data,error}=await staff.rpc('kez_lab_quantity',write?{desired:input.valueAsNumber,expected}:{})
+       if(error||!data)throw Error()
+       expected=data.total
+       input.value=String(expected)
+       summary.textContent=data.total+' total · '+data.reserved+' reserved · '+data.available+' available'
+       note.textContent=data.problem||(write?'Stock saved.':'Stock refreshed.')
+     }catch{
+       expected=null
+       summary.textContent='Stock unavailable'
+       note.textContent='Refresh stock and check your staff session.'
+     }finally{
+       busy=false
+       input.disabled=save.disabled=expected===null
+       reload.disabled=false
+     }
+   }
+   panel.append(Activity.make('h2','Sandbox fruit · LAB-ITEM'),summary,label,save,reload,note,
+     Activity.make('small','Total includes reservations. Refresh after 45 seconds to check expired holds.'))
+   bar.after(panel)
+   sync(false)
+ }
  function admin(create){
    staff=create('https://hbldnqkdsigpidachkps.supabase.co',window.labPublicKey,{auth:{
      storage:sessionStorage,storageKey:'inventory-lab-staff',detectSessionInUrl:false
@@ -89,6 +127,7 @@ const SandboxStore=(()=>{
    const bar=Activity.make('div','Inventory sandbox · Test listings only · ','kpanel')
    bar.append(Activity.button('Sign out',logout))
    area.prepend(bar)
+   staffBar=bar
    return staff
  }
  async function manage(op,entry={},original=null){
@@ -96,5 +135,5 @@ const SandboxStore=(()=>{
    if(error)throw Error('Sandbox staff request denied or invalid listing.')
    return data
  }
- return {enabled,refresh,checkout,admin,upload,init,manage}
+ return {enabled,refresh,checkout,admin,upload,init,manage,showStock:()=>quantityPanel(staffBar)}
 })()
