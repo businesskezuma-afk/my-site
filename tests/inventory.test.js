@@ -15,22 +15,22 @@ test('inventory access is restricted to one preview branch and a publishable key
  for(const other of [{VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'main'},{INVENTORY_LAB_ACCESS:'sb_secret_fake:'+token}, {INVENTORY_LAB_ACCESS:''}])assert(!config({...env,...other}))
 })
 test('deny unsolicited writes, bad uploads and invalid quantities before storage',async()=>{
- const checkout={action:'checkout',request:randomUUID(),quantity:2}
+ const checkout={action:'checkout',item:'LAB-ITEM',request:randomUUID(),quantity:2}
  assert.equal((await call(checkout,{cookie:''})).code,403)
  assert.equal((await call(checkout,{origin:'https://other.invalid'})).code,403)
  assert.equal((await call({action:'upload',pass:randomUUID(),image:'bm90YW5pbWFnZQ=='})).code,400)
- for(const quantity of [0,-1,0.3,6,'2'])assert.equal((await call({...checkout,quantity})).code,400)
+ for(const quantity of [0,-1,0.3,1000001,'2'])assert.equal((await call({...checkout,quantity})).code,400)
 })
 test('bind retries to the browser and never echo keys or private paths',async()=>{
  const ids=[]
  const request=async(url,opts)=>{
   const body=JSON.parse(opts.body)
-  assert.equal(url,'https://hbldnqkdsigpidachkps.supabase.co/rest/v1/rpc/kez_lab_store')
+  assert.equal(url,'https://hbldnqkdsigpidachkps.supabase.co/rest/v1/rpc/kez_lab_catalog')
   assert.equal(body.token,token)
-  ids.push(body.rid)
-  return Response.json({code:body.rid,token,path:'private',available:3})
+  ids.push(body.rid_in)
+  return Response.json({code:body.rid_in,token,path:'private',available:3})
  }
- const body={action:'checkout',request:randomUUID(),quantity:2}
+ const body={action:'checkout',item:'LAB-ITEM',request:randomUUID(),quantity:2}
  for(const hdr of [{},{},{cookie:'__Host-kez_lab='+randomUUID()}]){
   const r=await call(body,hdr,request)
   assert.equal(r.code,200)

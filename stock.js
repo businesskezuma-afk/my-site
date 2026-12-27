@@ -44,8 +44,9 @@ const Stock=(()=>{
    const button=document.createElement('button')
    button.className='kbtn';button.textContent='Copy order code';button.onclick=()=>copy(button,o.order_id);card.append(button)
  }
- function sample(available){
-   rows=new Map([['LAB-ITEM',{available,low:available<=2,minutes:0.75}]])
+ function sample(items){
+   rows=new Map(items.map(({id,available})=>[id,{available,low:available<=2,minutes:0.75}]))
+   const available=rows.get(selectedCheckoutItem?.id)?.available||0
    if(item(selectedCheckoutItem)&&el('checkoutModal').style.display==='flex'){
      const badge=document.querySelector('#checkoutItemPreviewContent .kstock')
      if(badge){

@@ -11,15 +11,16 @@ try{
  p.on('dialog',async d=>{errors.push(d.message());await d.dismiss()})
  await p.routeWebSocket(/.*/,s=>s.close())
  let rows=[];let stock=5,state=null,key=randomUUID(),image=null,session='',uploaded=false
+ const items=()=>[{id:'LAB-ITEM',title:'Sandbox fruit',price:30,units:stock,available:stock,reserved:0},{id:'LAB-GEM',title:'Sandbox gem',price:45,units:25,available:25,reserved:0}]
  const api=handler({VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feature/marketplace-inventory-ui-upgrade',INVENTORY_LAB_ACCESS:'sb_publishable_test:'+randomUUID()},async(url,opt)=>{
   if(url.includes('/storage/')){assert.equal(opt.body.toString('ascii',8,16),'WEBPVP8 ');uploaded=true;return Response.json({})}
   if(url.endsWith('kez_lab_staff')){assert(opt.headers.authorization.startsWith('Bearer '));return Response.json({key})}
-  const {action,qty,rid}=JSON.parse(opt.body)
+  const {action,qty,rid_in:rid}=JSON.parse(opt.body)
   if(action==='prepare')return Response.json({key})
   if(action==='publish')image=key
   if(action==='checkout'){stock-=qty;state='held'}
   if(action==='cancel'){stock=5;state='cancelled'}
-  return Response.json({available:stock,state,code:rid,quantity:2,total:60,expires:new Date(Date.now()+45000),image})
+  return Response.json({items:items(),available:stock,state,code:rid,quantity:2,total:60,expires:new Date(Date.now()+45000),image})
  })
  await p.route('**/*',async r=>{
   const req=r.request(),u=new URL(req.url())
@@ -29,10 +30,10 @@ try{
     const user={id:key,email:'test@example.com',email_confirmed_at:new Date().toISOString()}
     if(u.pathname==='/auth/v1/token')return r.fulfill({json:{access_token:randomUUID(),refresh_token:randomUUID(),expires_in:3600,token_type:'bearer',user}})
     if(u.pathname==='/auth/v1/user')return r.fulfill({json:user})
-    if(u.pathname==='/rest/v1/rpc/kez_lab_quantity'){
-      const {desired,expected}=req.postDataJSON()
+    if(u.pathname==='/rest/v1/rpc/kez_lab_catalog'){
+      const {qty:desired,expected}=req.postDataJSON()
       if(desired!==undefined){assert.equal(expected,stock);stock=desired}
-      return r.fulfill({json:{total:stock,reserved:0,available:stock}})
+      return r.fulfill({json:{items:items()}})
     }
     if(u.pathname==='/rest/v1/rpc/kez_lab_staff'){
       const {entry,op}=req.postDataJSON()
@@ -69,14 +70,16 @@ try{
  await p.fill('#adminPassword',randomUUID())
  await p.click('#loginBtn')
  const units=p.getByLabel(/Total unsold units/)
- for(const n of [0,4,5]){
+ for(const n of [0,20,5]){
    await units.fill(String(n))
    await p.getByText('Save stock',{exact:true}).click()
    await p.getByText(n+' total · 0 reserved · '+n+' available',{exact:true}).waitFor()
    assert.equal(stock,n)
  }
  await p.evaluate(()=>window.scrollTo(0,0))
- await shot('quantity')
+ await p.getByLabel('Inventory item').selectOption('LAB-GEM')
+ await p.getByText('25 total · 0 reserved · 25 available').waitFor()
+ await shot('multi')
  await p.fill('#itemId','LAB-TEST')
  await p.fill('#itemPrice','60')
  await p.fill('#itemAccount','Sandbox demo')

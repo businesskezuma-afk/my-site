@@ -33,12 +33,12 @@ const SandboxStore=(()=>{
  }
  async function refresh(action='stock'){
    const start=++revision,order=pending
-   const result=await call(action,order?{request:order.request}:{})
+   const result=await call(action,order?{request:order.request,item:order.item}:{})
    if(start!==revision)return
    const {image,available,state}=result
-   Stock.sample(available)
-   accounts=[{id:'LAB-ITEM',game:'Blox Fruits',listing_type:'Item',account:'Sandbox fruit',status:'Available',price:30,
-     product_description:'Test item only. Your reservation lasts 45 seconds. No money will be collected.',image_url:image}]
+   Stock.sample(result.items)
+   accounts=result.items.map(({id,title,price})=>({id,game:'Blox Fruits',listing_type:'Item',account:title,status:'Available',price,
+     product_description:'Test item only. Your reservation lasts 45 seconds. No money will be collected.',image_url:id==='LAB-ITEM'?image:''}))
    updateCategoryCounts();applyFilters();updateLiveClock()
    if(order&&result.code){
      const held=state==='held'
@@ -49,14 +49,14 @@ const SandboxStore=(()=>{
    }else if(order){pending=null;sessionStorage.removeItem('inventory-hold')}
  }
  async function checkout(payload,request){
-   if(payload.item!=='LAB-ITEM'||payload.payment!=='test')throw Error('Choose the sandbox item.')
+   if(!accounts.some(a=>a.id===payload.item)||payload.payment!=='test')throw Error('Choose the sandbox item.')
    if(pending&&pending.request!==request){
      await refresh()
      if(pending)throw Error('Wait for your existing 45-second reservation to expire.')
    }
-   const result=await call('checkout',{request,quantity:payload.quantity})
+   const result=await call('checkout',{request,item:payload.item,quantity:payload.quantity})
    if(result.state==='held'){
-     pending={request}
+     pending={request,item:payload.item}
      sessionStorage.setItem('inventory-hold',JSON.stringify(pending))
      $('releaseTest').hidden=false
      $('holdReceipt').setAttribute('role','status')
@@ -76,9 +76,13 @@ const SandboxStore=(()=>{
  let staff,staffBar
  function quantityPanel(bar){
    const panel=Activity.make('section','','kpanel')
-   const label=Activity.make('label','Total unsold units (0–5) ')
+   const picker=document.createElement('select')
+   picker.setAttribute('aria-label','Inventory item')
+   picker.className='form-control'
+   picker.onchange=()=>sync(false)
+   const label=Activity.make('label','Total unsold units ')
    const input=document.createElement('input')
-   Object.assign(input,{type:'number',min:'0',max:'5',step:'1',required:true,className:'form-control'})
+   Object.assign(input,{type:'number',min:'0',max:'1000000',step:'1',required:true,className:'form-control'})
    label.append(input)
    const summary=Activity.make('p','Loading stock…'),note=Activity.make('p','')
    note.setAttribute('role','status')
@@ -88,14 +92,16 @@ const SandboxStore=(()=>{
    async function sync(write){
      if(busy||write&&(!input.reportValidity()||expected===null))return
      busy=true
-     input.disabled=save.disabled=reload.disabled=true
+     picker.disabled=input.disabled=save.disabled=reload.disabled=true
      note.textContent=write?'Saving…':'Refreshing…'
      try{
-       const {data,error}=await staff.rpc('kez_lab_quantity',write?{desired:input.valueAsNumber,expected}:{})
+       const {data,error}=await staff.rpc('kez_lab_catalog',write?{action:'save',sku_id:picker.value,qty:input.valueAsNumber,expected}:{action:'admin'})
        if(error||!data)throw Error()
-       expected=data.total
+       if(!picker.options.length)for(const i of data.items)picker.add(new Option(i.title+' · '+i.id,i.id))
+       const row=data.items.find(i=>i.id===picker.value)
+       expected=row.units
        input.value=String(expected)
-       summary.textContent=data.total+' total · '+data.reserved+' reserved · '+data.available+' available'
+       summary.textContent=row.units+' total · '+row.reserved+' reserved · '+row.available+' available'
        note.textContent=data.problem||(write?'Stock saved.':'Stock refreshed.')
      }catch{
        expected=null
@@ -104,10 +110,10 @@ const SandboxStore=(()=>{
      }finally{
        busy=false
        input.disabled=save.disabled=expected===null
-       reload.disabled=false
+       picker.disabled=reload.disabled=false
      }
    }
-   panel.append(Activity.make('h2','Sandbox fruit · LAB-ITEM'),summary,label,save,reload,note,
+   panel.append(Activity.make('h2','Item stock'),picker,summary,label,save,reload,note,
      Activity.make('small','Total includes reservations. Refresh after 45 seconds to check expired holds.'))
    bar.after(panel)
    sync(false)
