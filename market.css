@@ -119,3 +119,17 @@ button:disabled{cursor:not-allowed;opacity:.58}
 }
 
 #ordersTableBody{scroll-margin-top:80px}
+
+#labImage{display:grid;text-align:left;gap:12px}
+#labImage form{display:grid;gap:14px;min-width:0}
+#labImage input,#labImage img{width:100%;min-width:0;box-sizing:border-box}
+#labImage p{font-size:13px;line-height:1.5}
+#labImage img{border-radius:10px;max-height:180px;object-fit:contain}
+#labImage button{justify-content:center;min-height:42px}
+#releaseTest[hidden]{display:none}
+
+.inventory-preview #checkoutItemPreviewContent img{object-fit:contain!important}
+.inventory-preview .checkout-tabs{display:none}
+.inventory-preview #holdReceipt{margin:8px 0 14px}
+.inventory-preview #releaseTest{display:block;margin:10px auto 0}
+.inventory-preview #releaseTest[hidden]{display:none}

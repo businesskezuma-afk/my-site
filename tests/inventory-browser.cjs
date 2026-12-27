@@ -1,0 +1,72 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs')
+const {handler}=require('../lib/inventory')
+const {randomUUID}=require('node:crypto')
+;(async()=>{
+const browser=await chromium.launch({channel:'msedge'})
+try{
+ const p=await browser.newPage({serviceWorkers:'block'})
+ p.setDefaultTimeout(5000)
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('dialog',async d=>{errors.push(d.message());await d.dismiss()})
+ await p.routeWebSocket(/.*/,s=>s.close())
+ let stock=5,state=null,key=randomUUID(),image=null,session='',uploaded=false
+ const api=handler({VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feature/marketplace-inventory-ui-upgrade',INVENTORY_LAB_ACCESS:'sb_publishable_test:'+randomUUID()},async(url,opt)=>{
+  if(url.includes('/storage/')){assert.equal(opt.body.toString('ascii',8,16),'WEBPVP8 ');uploaded=true;return Response.json({})}
+  const {action,qty,rid}=JSON.parse(opt.body)
+  if(action==='prepare')return Response.json({key})
+  if(action==='publish')image=key
+  if(action==='checkout'){stock-=qty;state='held'}
+  if(action==='cancel'){stock=5;state='cancelled'}
+  return Response.json({available:stock,state,code:rid,quantity:2,total:60,expires:new Date(Date.now()+45000),image})
+ })
+ await p.route('**/*',async r=>{
+  const req=r.request(),u=new URL(req.url())
+  if(u.hostname==='cdn.jsdelivr.net')return r.fulfill({path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',contentType:'application/javascript'})
+  if(u.hostname==='hbldnqkdsigpidachkps.supabase.co'&&u.pathname.endsWith(key+'.webp'))return r.fulfill({path:'kezuma.webp'})
+  if(u.hostname!=='test.invalid'){if(u.hostname.endsWith('supabase.co'))errors.push(u.hostname);return r.abort()}
+  if(u.pathname==='/api/browser-config')return r.fulfill({contentType:'application/javascript',body:'window.kezSandbox=null;window.inventoryPreview=true'})
+  if(u.pathname==='/api/inventory'){
+   const body=req.postDataJSON()
+   assert(!body.name&&!body.contact&&!body.payment)
+   let status=200
+   return api({headers:{...req.headers(),host:u.host,cookie:session},method:'POST',body},{
+    setHeader(k,v){if(k==='Set-Cookie')session=v.split(';')[0]},status(n){status=n;return this},json(json){return r.fulfill({status,json})}
+   })
+  }
+  if(u.pathname.startsWith('/api/'))errors.push(u.pathname)
+  const path='.'+u.pathname
+  return fs.existsSync(path)?r.fulfill({path}):r.abort()
+ })
+ const shot=async name=>{
+  for(const width of [390,1440]){
+   await p.setViewportSize({width,height:900})
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+   await p.screenshot({path:'../preview-'+name+'-'+width+'.png'})
+  }
+ }
+ await p.goto('https://test.invalid/admin.html')
+ assert(await p.locator('#adminContent').isHidden())
+ await p.setInputFiles('#itemImageFile','kezuma.webp')
+ await p.fill('#labPass',randomUUID())
+ await p.click('#labImage button')
+ await p.getByText(/Saved to sandbox/).waitFor().catch(async err=>{console.log(await p.innerText('#labImage'),errors);throw err})
+ assert(uploaded)
+ await shot('upload')
+ await p.goto('https://test.invalid/index.html')
+ await p.getByText('5 in stock').first().waitFor()
+ await p.locator('#accountGrid .buy-btn').first().click()
+ await p.fill('#units','2')
+ await shot('checkout')
+ await p.click('#placeOrderBtn')
+ await p.locator('#releaseTest').waitFor()
+ assert.equal(stock,3)
+ await p.locator('#checkoutItemPreviewContent .kstock').filter({hasText:'3 available'}).waitFor()
+ await shot('hold')
+ await p.click('#releaseTest')
+ await p.getByText('cancelled · 5 available',{exact:true}).waitFor()
+ assert.equal(stock,5)
+ assert.deepEqual(errors,[])
+ console.log('Isolated admin upload, storefront, quantity, hold, cancel, responsive UI passed')
+}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

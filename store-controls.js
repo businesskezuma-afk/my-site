@@ -93,7 +93,9 @@ const StoreControls=(()=>{
      const scale=Math.min(1,2400/Math.max(bitmap.width,bitmap.height))
      const canvas=document.createElement('canvas')
      canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale))
-     canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height)
+     const context=canvas.getContext('2d')
+     if(SandboxStore.enabled){context.fillStyle='#0a100d';context.fillRect(0,0,canvas.width,canvas.height)}
+     context.drawImage(bitmap,0,0,canvas.width,canvas.height)
      const clean=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.9))
      if(!clean||clean.type!=='image/webp'||clean.size>5242880)throw Error('Unable to prepare WebP within 5 MB.')
      return clean
@@ -101,6 +103,7 @@ const StoreControls=(()=>{
  }
  async function upload(file){
    const clean=await prepare(file)
+   if(SandboxStore.enabled)return SandboxStore.upload(clean)
    const path='products/'+crypto.randomUUID()+'.webp'
    const bucket=supabaseClient.storage.from('kez-products')
    const {error}=await bucket.upload(path,clean,{contentType:'image/webp',upsert:false})

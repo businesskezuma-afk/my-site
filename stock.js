@@ -15,7 +15,7 @@ const Stock=(()=>{
    el('units').max=b?.available||0
    const valid=b&&Number.isInteger(n)&&n>0&&n<=b.available
    el('placeOrderBtn').disabled=!valid||busy
-   el('qtySummary').textContent=valid?b.available+' available · '+b.minutes+' min reservation · Subtotal / Total ₱'+(n*a.unitPrice).toFixed(2):'Choose a whole quantity up to '+(b?.available||0)
+   el('qtySummary').textContent=valid?b.available+' available · '+(b.minutes===0.75?'45 sec':b.minutes+' min')+' reservation · Subtotal / Total ₱'+(n*a.unitPrice).toFixed(2):'Choose a whole quantity up to '+(b?.available||0)
    el('checkoutItemPrice').textContent=valid?formatPrice(n*a.unitPrice):'Unavailable'
    return valid
  }
@@ -44,5 +44,16 @@ const Stock=(()=>{
    const button=document.createElement('button')
    button.className='kbtn';button.textContent='Copy order code';button.onclick=()=>copy(button,o.order_id);card.append(button)
  }
- return {can,badge,step,open,update,item,refresh,copy,history,lock:v=>{busy=v}}
+ function sample(available){
+   rows=new Map([['LAB-ITEM',{available,low:available<=2,minutes:0.75}]])
+   if(item(selectedCheckoutItem)&&el('checkoutModal').style.display==='flex'){
+     const badge=document.querySelector('#checkoutItemPreviewContent .kstock')
+     if(badge){
+       badge.textContent=available+' available'
+       badge.className='kstock '+(available===0?'out':available<=2?'low':'')
+     }
+     if(el('orderSuccessView').style.display!=='block')update()
+   }
+ }
+ return {sample,can,badge,step,open,update,item,refresh,copy,history,lock:v=>{busy=v}}
 })()

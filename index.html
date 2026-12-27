@@ -865,7 +865,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/api/browser-config"></script>
-<script src="marketplace-client.js"></script><script src="store-controls.js"></script>
+<script src="marketplace-client.js"></script><script src="store-controls.js"></script><script src="sandbox-store.js"></script>
 <script src="support-client.js"></script>
 <script>
   const ITEMS_PER_PAGE = 20;
@@ -1600,7 +1600,7 @@
     submit.disabled = true;
     Stock.lock(true);submit.textContent = 'SUBMITTING…';
     try {
-      const result = await Support.call({...payload, request:checkoutAttempt.request});
+      const result = SandboxStore.enabled?await SandboxStore.checkout(payload,checkoutAttempt.request):await Support.call({...payload, request:checkoutAttempt.request});
       if(!result.code)throw Error('Check order history before retrying.')
       uniqueOrderCode = result.code;
       if(result.state&&result.state!=='held'||result.expires&&Date.parse(result.expires)<=Date.now()){
@@ -1616,7 +1616,7 @@
       return;
     } finally {
       submit.disabled = false;
-      Stock.lock(false);if(Stock.item(selectedCheckoutItem))Stock.update();submit.textContent = 'SUBMIT ORDER';
+      Stock.lock(false);if(Stock.item(selectedCheckoutItem))Stock.update();submit.textContent = SandboxStore.enabled?'PLACE TEST ORDER':'SUBMIT ORDER';
     }
 
     showToast(`Order created successfully! Code: ${uniqueOrderCode}`, '🎉');
@@ -1925,6 +1925,10 @@
   }
 
   async function loadAccounts(){
+    if(SandboxStore.enabled){
+      try{await SandboxStore.refresh()}catch{field('tickerText').textContent='Inventory sandbox unavailable or expired. No live checkout.'}
+      return
+    }
     const [{data}]=await Promise.all([supabaseClient.from('accounts').select('*'),Stock.refresh()]);
     if(data) {
       accounts = data.filter(acc => String(acc.status).toLowerCase() === "available");
@@ -1967,6 +1971,7 @@
     }
   }
 
+  if(SandboxStore.enabled)SandboxStore.init();
   loadAccounts();
   loadLatestVouches();
   loadSettings();StoreControls.load();
