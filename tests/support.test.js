@@ -106,3 +106,10 @@ test('reviews accept critical feedback but reject invalid codes, stars and empty
   for(const change of [{rating:0},{rating:6},{rating:1.5},{rating:'1'},{feedback:' '},{feedback:'a'.repeat(2001)},{code:'123'}])
     assert.throws(()=>parse({...review,...change}))
 })
+
+test('checkout gives a specific response when a payment option has been disabled',async()=>{
+ const body={op:'checkout',request:randomUUID(),name:'Test',contact:'test@example.invalid',payment:'GCash',item:'ITEM',quantity:1,unitPrice:30}
+ const result=await call(body,async(url,opt)=>Response.json(JSON.parse(opt.body).op==='limit'?true:{error:'payment_disabled'}))
+ assert.equal(result.code,422)
+ assert.throws(()=>parse({...body,payment:'invalid'}))
+})

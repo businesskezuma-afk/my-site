@@ -30,7 +30,7 @@ const Support = (() => {
     if(!res.ok){
       if(res.status===401)ready=null
       const message=({400:'Check your input.',401:'Session expired. Retry or sign in again.',
-        403:'Access denied.',409:data.op==='review'?'This order is ineligible or already reviewed.':'Item unavailable or conversation archived.',429:'Please wait one minute before retrying.'})[res.status]
+        403:'Access denied.',409:data.op==='review'?'This order is ineligible or already reviewed.':'Item unavailable or conversation archived.',422:'This payment method is no longer available. Refresh the page and choose another.',429:'Please wait one minute before retrying.'})[res.status]
       throw Error(message||'Support service unavailable. Retry or contact us via Facebook.')
     }
     return res.json()

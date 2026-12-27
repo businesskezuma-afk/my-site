@@ -15,6 +15,7 @@ function deliver(type){
 }
 let stock=25,staff=false,unread=1,profile={}
 const calls=[],errors=[]
+let settings={revision:1,notice:'Test storefront',contact:'sample.store',gcash:false,bank:true,warning:4,minutes:20}
 p.on('pageerror',e=>errors.push(e.message))
 p.on('dialog',d=>d.accept())
 await p.routeWebSocket(/.*/,ws=>ws.close())
@@ -30,6 +31,15 @@ if(u.pathname==='/api/support'){
  if(op==='list')return r.fulfill({json:['human','archived'].map(mode=>({id:mode+'12345678',mode,waiting:mode==='human',updated_at:'2026-12-26'}))})
  if(op==='read')return r.fulfill({json:{thread:thread||'customer',mode:thread?.startsWith('archived')?'archived':'human',posts:[{actor:'customer',seq:1,body:'Available pa po ang Sandbox fruit?'},{actor:'admin',seq:2,body:'Check the stock count on the listing before checkout.'}]}})
  return r.fulfill({json:op==='history'?[{order_id:'ORD-TEST-1024',game:'Blox Fruits',payment_method:'GCash',status:'Processing',quantity:2,unit_price:30,price:'₱60',inventory_state:'held',item_id:'ITEM-TEST',placed_at:'2026-12-26'}]:{}})
+}
+if(u.pathname==='/rest/v1/orders')return r.fulfill({json:['held','expired','sold'].map((state,i)=>({order_id:'ORD-SAMPLE'+i,status:i===1?'Cancelled':'Processing',inventory_state:state,reserved_until:i===1?'2020-01-01':'2099-01-01',quantity:1,unit_price:30,price:'30',payment_method:'GCash',customer_name:'Test buyer',item_id:'ITEM-TEST',date_added:'2026-12-26'}))})
+if(u.pathname==='/rest/v1/rpc/kez_payment_states')return r.fulfill({json:{'ORD-SAMPLE0':'submitted','ORD-SAMPLE1':'reconcile','ORD-SAMPLE2':'verified'}})
+if(u.pathname==='/rest/v1/rpc/kez_controls')return r.fulfill({json:settings})
+if(u.pathname==='/rest/v1/rpc/kez_save_controls'){
+ const {expected,...next}=r.request().postDataJSON()
+ if(!staff||expected!==settings.revision)return r.fulfill({status:403,json:{}})
+ settings={...next,revision:expected+1}
+ return r.fulfill({json:settings})
 }
 if(u.pathname==='/rest/v1/rpc/kez_inbox'){
  if(r.request().postDataJSON().mark!==null)unread=0
@@ -130,6 +140,10 @@ await p.click('#tabBtnProfile')
 assert.equal(await p.inputValue('#robloxName'),'TestPlayer')
 await p.goto('https://test.invalid/?stock')
 await p.getByText('25 in stock').first().waitFor()
+await p.getByText('Test storefront',{exact:true}).waitFor()
+assert.equal(await p.inputValue('#orderPaymentMethod'),'MariBank')
+assert(await p.locator('.pay-badge.gcash').isHidden())
+assert.equal(await p.locator('[data-store-contact]').first().getAttribute('href'),'https://www.facebook.com/sample.store')
 stock=10
 await p.evaluate(()=>loadAccounts())
 await p.getByText('10 in stock').first().waitFor()
@@ -204,6 +218,44 @@ async function capture(label,selector){
 await p.locator('#opsStats strong').first().waitFor()
 await capture('admin-overview','#adminContent')
 await capture('moderation','#moderation')
+await p.getByText('Current revision 1').waitFor()
+await p.uncheck('#cfg-bank')
+await p.click('#storeOptions button[type=submit],#storeFields button')
+await p.getByText('Keep at least one payment method enabled.').waitFor()
+await p.check('#cfg-gcash')
+await p.check('#cfg-bank')
+await p.fill('#cfg-minutes','30')
+await p.click('#storeFields button')
+await p.getByText('Saved revision 2').waitFor()
+assert.equal(settings.minutes,30)
+assert.equal(await p.inputValue('#stockTTL'),'30')
+await capture('settings','#storeOptions')
+await p.selectOption('#paymentFilter','reconcile')
+assert.equal(await p.locator('#ordersTableBody tr').count(),1)
+assert.match(await p.innerText('#ordersTableBody'),/Manual review/)
+assert.equal(await p.locator('#ordersTableBody [data-payment]').count(),0)
+await p.selectOption('#paymentFilter','')
+assert.equal(await p.locator('#ordersTableBody [data-payment]:visible').count(),1)
+assert.equal(await p.locator('#ordersTableBody [data-order-status="Completed"]:enabled').count(),1)
+await capture('payment-review','#ordersTableBody')
+await p.setViewportSize({width:320,height:850})
+assert(await p.evaluate(()=>document.querySelector('#ordersTableBody [data-payment]').getBoundingClientRect().right<=innerWidth))
+await p.setViewportSize({width:1440,height:900})
+assert.deepEqual(await p.evaluate(async()=>{
+ const fake=new File(['<svg/>'],'x.png',{type:'image/png'})
+ const png=await new Promise(r=>document.createElement('canvas').toBlob(r,'image/png'))
+ const clean=await StoreControls.prepare(new File([png,'private-metadata'],'x.png',{type:'image/png'}))
+ const results=[]
+ for(const f of [fake,new File([png],'bad.jpg',{type:'image/jpeg'}),new File([new Uint8Array(5242881)],'big.png',{type:'image/png'})]){
+   try{await StoreControls.prepare(f);results.push(false)}catch{results.push(true)}
+ }
+ const url=location.origin+'/storage/v1/object/public/kez-products/products/'+crypto.randomUUID()+'.webp'
+ return [clean.type,(await clean.text()).includes('private-metadata'),...results,StoreControls.productURL(url)===url,StoreControls.productURL('https://untrusted.invalid/photo.png'),StoreControls.productURL(url+'.svg')]
+}),['image/webp',false,true,true,true,true,'',''])
+await p.evaluate(()=>renderOrdersTable([{order_id:'ORD-GUEST01',status:'Processing',payment_method:'GCash',price:'30',report:'guest'}]))
+assert(await p.locator('#ordersTableBody [data-payment]').isVisible())
+assert(await p.locator('#ordersTableBody [data-order-status="Completed"]').isDisabled())
+await p.evaluate(()=>filterOrdersAdmin())
 await p.locator('#stockList').scrollIntoViewIfNeeded()
 await p.screenshot({path:'../stock-list.png'})
 await p.locator('#stockList').getByText('Edit',{exact:true}).click()

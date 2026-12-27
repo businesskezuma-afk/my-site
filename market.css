@@ -92,3 +92,30 @@ button:disabled{cursor:not-allowed;opacity:.58}
 
 #overview h3{margin-top:22px}
 #adminContent .form-group{min-width:0}
+
+.live-ticker[hidden],.pay-badge[hidden],#adminContent button[hidden]{display:none!important}
+#storeOptions fieldset{min-inline-size:0;display:grid;gap:12px}
+#storeOptions input:not([type=checkbox]){width:100%;min-width:0}
+#storeOptions .kline label:has([type=checkbox]){display:flex;align-items:center}
+#storeOptions p,#cfgStatus{color:#b1c4ba;font-size:13px}
+#tickerText{white-space:normal;overflow-wrap:anywhere;min-width:0}
+
+#storeOptions{scroll-margin-top:85px}
+
+#ordersTableBody td:nth-child(6) p{margin-top:6px;color:#a3dfc2}
+#ordersTableBody [data-report="reconcile"] td:nth-child(6) p{color:#ffd184}
+#ordersTableBody button:disabled{opacity:.52;cursor:not-allowed}
+@media(max-width:900px){
+ #orders table,#orders tbody,#orders tr,#orders td{display:block;width:100%;min-width:0}
+ #orders thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #orders tbody tr{border:1px solid #284234;background:#0c1712;border-radius:12px;padding:10px;margin-bottom:14px}
+ #orders tbody td{white-space:normal;overflow-wrap:anywhere;padding:7px 4px;line-height:1.5}
+ #orders td[data-label]:before{content:attr(data-label);display:inline-block;min-width:84px;color:#98afa5;font-size:11px}
+ #orders td:first-child p{margin-top:4px}
+ #orders td:last-child:before{display:none}
+ #orders td button{min-height:40px;margin:2px 0}
+ #orders td textarea{min-width:0;width:100%}
+ #orders summary{padding:5px 0}
+}
+
+#ordersTableBody{scroll-margin-top:80px}

@@ -6,8 +6,8 @@ const Inventory=(()=>{
    const b=balances.get(String(item?.id))
    expected=b?.total??null
    el('stockCount').value=b?.total??''
-   el('stockWarning').value=b?.threshold??3
-   el('stockTTL').value=b?.minutes??15
+   el('stockWarning').value=b?.threshold??StoreControls.defaults.warning
+   el('stockTTL').value=b?.minutes??StoreControls.defaults.minutes
    el('stockReason').value=''
    el('stockActive').checked=!item||item.status==='Available'
    el('stockDesc').value=item?.product_description||''
@@ -90,7 +90,7 @@ const Inventory=(()=>{
  function order(row,o){
    if(!o.quantity)return
    row.cells[0].append(node('p',o.quantity+' × ₱'+o.unit_price+' · '+o.inventory_state+(o.inventory_state==='held'?' until '+new Date(o.reserved_until).toLocaleString():'')))
-   if(o.inventory_state==='sold')row.cells[0].append(control('Return stock',async()=>{
+   if(o.inventory_state==='sold'&&o.status==='Completed')row.cells[0].append(control('Return stock',async()=>{
      const reason=prompt('Confirm authorized return of all units. Enter the reason.')
      if(!reason?.trim()||!confirm('Restock '+o.quantity+' units? This does not issue a payment refund.'))return
      const {error}=await supabaseClient.rpc('kez_stock_return',{code:o.order_id,reason})

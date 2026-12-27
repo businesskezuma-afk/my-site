@@ -129,6 +129,19 @@
         </div>
       </div>
     </div>
+    <form id="storeOptions" onsubmit="StoreControls.save(event)">
+      <fieldset class="kpanel" id="storeFields" disabled>
+        <legend>Checkout & inventory defaults</legend>
+        <label>Store notice<input id="cfg-notice" maxlength="160" placeholder="Leave empty to hide the notice"></label>
+        <label>Facebook username for customer support<input id="cfg-contact" minlength="3" maxlength="64" required pattern="[A-Za-z0-9.]{3,64}"></label>
+        <div class="kline"><label><input type="checkbox" id="cfg-gcash"> GCash</label><label><input type="checkbox" id="cfg-bank"> MariBank</label></div>
+        <p>Existing orders keep their payment method. Stock defaults apply to new Items only.</p>
+        <div class="kline"><label>Low stock at<input type="number" id="cfg-warning" required min="0" max="1000000"></label>
+        <label>Hold minutes<input type="number" id="cfg-minutes" required min="5" max="1440"></label></div>
+        <button class="btn primary">Save settings</button>
+      </fieldset>
+      <button class="btn" type="button" onclick="StoreControls.load()">Reload settings</button> <span id="cfgStatus" role="status"></span>
+    </form>
   </div>
 
   <div class="card">
@@ -143,7 +156,8 @@
     </details></div><div class="card">
     <div class="section-title">Manage On-Site Orders</div>
     <div style="margin-bottom: 16px;">
-      <input type="text" id="orderSearchInput" class="form-control" placeholder="Order, customer, item or payment" oninput="filterOrdersAdmin()"><select id="orderFilter" aria-label="Order status" class="form-control" onchange="filterOrdersAdmin()"><option value="">All statuses</option><option>Pending</option><option>Processing</option><option>Completed</option><option>Cancelled</option></select>
+      <button type="button" class="btn" onclick="loadOrdersAdmin()">Refresh orders</button>
+      <input type="text" id="orderSearchInput" class="form-control" placeholder="Order, customer, item or payment" oninput="filterOrdersAdmin()"><select id="paymentFilter" aria-label="Payment reports" class="form-control" onchange="filterOrdersAdmin()"><option value="">All payment reports</option><option value="reconcile">Late or cancelled · check transfer</option><option value="submitted">Reported · verify manually</option><option value="verified">Verified</option><option value="returned">Returned</option><option value="awaiting">Awaiting report</option><option value="guest">Guest</option></select><select id="orderFilter" aria-label="Order status" class="form-control" onchange="filterOrdersAdmin()"><option value="">All statuses</option><option>Pending</option><option>Processing</option><option>Completed</option><option>Cancelled</option></select>
     </div>
     <div style="overflow-x: auto;">
       <table>
@@ -227,7 +241,9 @@
           </select>
         </div>
         <div class="form-group">
-          <label>Screenshot (1 Image)</label>
+          <label for="itemImageFile">Public product image · up to 5 MB</label>
+          <p>Remove private details before upload. Images are converted to WebP. A new upload replaces the current image.</p>
+          <label><input type="checkbox" id="detachImage"> Detach image without deleting the file</label>
           <input type="file" id="itemImageFile" accept="image/jpeg,image/png,image/webp">
         </div>
       </div>
@@ -357,7 +373,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/api/browser-config"></script>
-<script src="marketplace-client.js"></script>
+<script src="marketplace-client.js"></script><script src="store-controls.js"></script>
 <script src="support-client.js"></script>
 <script>
   const { createClient } = supabase;
@@ -497,7 +513,7 @@
   }
 
   async function loadAdminData() {
-    loadShopStatus();loadBannerAdmin();
+    loadShopStatus();loadBannerAdmin();StoreControls.load();
     loadOrdersAdmin();
     loadInventoryAdmin();
     loadVouchesAdmin();
@@ -512,7 +528,9 @@
       const { data, error } = await supabaseClient.from('orders').select('*').order('date_added', { ascending: false });
       if(error) throw error;
 
-      allOrdersData = data || [];
+      const rows=data||[];
+      const {data:states,error:stateError}=rows.length?await supabaseClient.rpc('kez_payment_states',{codes:rows.map(o=>o.order_id)}):{};
+      allOrdersData=rows.map(o=>({...o,report:stateError?'unknown':states?.[o.order_id]||'unknown'}));
       filterOrdersAdmin();
       loadOverviewStats();
     } catch(err) {
@@ -565,10 +583,33 @@
     }).join('');
     Array.from(tbody.rows).forEach((row,index)=>{
       const order=ordersList[index];
+      const headers=tbody.closest('table').tHead.rows[0].cells
+      Array.from(row.cells).forEach((cell,i)=>cell.dataset.label=headers[i].textContent)
+      row.dataset.report=order.report;
       Inventory.order(row,order);Operations.order(row,order);
       const verify=row.querySelector('[data-payment]');
+      const labels={submitted:'Reported · check transfer',verified:'Verified',reconcile:'Manual review · do not pay again',awaiting:'Awaiting report',guest:'Guest · verify independently',returned:'Returned · check refund separately'};
+      row.cells[5].append(Activity.make('p',labels[order.report]||'Payment status unavailable'));
+      if(verify)verify.hidden=!(order.report==='submitted'||order.report==='guest');
+      if(order.report!=='verified'){
+        const complete=row.querySelector('[data-order-status="Completed"]');
+        if(complete)complete.disabled=true;
+      }
+      if(order.quantity){
+        const held=order.inventory_state==='held'
+        const expired=Date.parse(order.reserved_until)<=Date.now()
+        if(verify)verify.hidden=verify.hidden||!held||expired
+        const finish=row.querySelector('[data-order-status="Completed"]')
+        const cancel=row.querySelector('[data-order-status="Cancelled"]')
+        if(finish)finish.disabled=order.inventory_state!=='sold'||order.report!=='verified'
+        if(cancel)cancel.disabled=!held
+        if(held&&expired)row.cells[6].append(document.createTextNode(' Hold expired. Reconcile any late transfer manually.'))
+      }
+      const cancelOrder=row.querySelector('[data-order-status="Cancelled"]')
+      if(cancelOrder&&order.report==='verified')cancelOrder.disabled=true
       if(verify)verify.onclick=async()=>{
-        if(!confirm('Confirm you independently verified payment for '+order.order_id+'?'))return;
+        if(verify.disabled)return;
+        if(!confirm('Independently confirm '+order.payment_method+' payment of '+order.price+' for '+order.order_id+'. Never verify from a screenshot alone.'))return;
         verify.disabled=true;
         const {error}=await supabaseClient.rpc('kez_payment',{code:order.order_id,action:'verified'});
         verify.textContent=error?'No pending submission or unavailable':'Verified';
@@ -583,7 +624,8 @@
   function filterOrdersAdmin() {
     const query = document.getElementById('orderSearchInput').value.trim().toLowerCase();
     const state=document.getElementById('orderFilter').value;
-    renderOrdersTable(allOrdersData.filter(o=>(!state||state===o.status)&&[o.order_id,o.customer_name,o.item_id,o.payment_method].join(' ').toLowerCase().includes(query)));
+    const report=document.getElementById('paymentFilter').value;
+    renderOrdersTable(allOrdersData.filter(o=>(!report||report===o.report)&&(!state||state===o.status)&&[o.order_id,o.customer_name,o.item_id,o.payment_method].join(' ').toLowerCase().includes(query)));
   }
 
   async function updateOrderStatus(orderId, newStatus, itemId) {
@@ -678,28 +720,8 @@
       const fileInput = document.getElementById('itemImageFile');
       let imageUrl = document.getElementById('existingImageUrl').value;
 
-      if (fileInput.files && fileInput.files[0]) {
-        const file = fileInput.files[0];
-        const fileExt = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[file.type];
-        if(!fileExt||file.size>5242880)throw Error('Choose a PNG, JPEG or WebP up to 5 MB.')
-        const bitmap=await createImageBitmap(file)
-        if(bitmap.width*bitmap.height>24000000){bitmap.close();throw Error('Choose a smaller image.')}
-        bitmap.close()
-        const fileName = `${crypto.randomUUID()}.${fileExt}`;
-        const filePath = `${fileName}`;
-
-        const { data: uploadData, error: uploadError } = await supabaseClient.storage
-          .from('images')
-          .upload(filePath, file);
-
-        if (uploadError) throw uploadError;
-
-        const { data: publicUrlData } = supabaseClient.storage
-          .from('images')
-          .getPublicUrl(filePath);
-
-        imageUrl = publicUrlData.publicUrl;
-      }
+      if(fileInput.files[0])imageUrl=await StoreControls.upload(fileInput.files[0]);
+      else if(document.getElementById('detachImage').checked)imageUrl='';
 
       const basePrice = parseFloat(document.getElementById('itemPrice').value.trim()) || 0;
       const discountPct = parseFloat(document.getElementById('itemDiscountPercent').value.trim()) || 0;
@@ -788,6 +810,8 @@
     document.getElementById('itemId').value = item.id;
     document.getElementById('itemGame').value = item.game;
     document.getElementById('itemType').value = item.listing_type || 'Account';
+    document.getElementById('itemImageFile').value='';
+    document.getElementById('detachImage').checked=false;
     Inventory.form(item);
     document.getElementById('itemFeatured').value = item.featured ? 'true' : 'false';
     

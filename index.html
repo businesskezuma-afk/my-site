@@ -534,8 +534,8 @@
   </div>
 
   <div class="live-ticker">
-    <span class="ticker-badge">Live Feed</span>
-    <span id="tickerText">🔥 Juan D. successfully purchased Roblox Blox Fruits account via GCash!</span>
+    <span class="ticker-badge">Store notice</span>
+    <span id="tickerText">Check current availability before ordering.</span>
   </div>
 
   <div class="catalog-heading" id="catalog"><h2>Browse listings</h2><span>Live inventory</span></div>
@@ -599,7 +599,7 @@
       </div>
       <div class="faq-item">
         <div class="faq-q">How fast are account details delivered?</div>
-        <div class="faq-a">Instantly after your payment (GCash / MariBank) is confirmed, full account details will be provided to you.</div>
+        <div class="faq-a">Instantly after your payment is confirmed, full account details will be provided to you.</div>
       </div>
       <div class="faq-item">
         <div class="faq-q">Are the accounts and items safe?</div>
@@ -607,7 +607,7 @@
       </div>
       <div class="faq-item">
         <div class="faq-q">What payment methods are available?</div>
-        <div class="faq-a">We accept GCash and MariBank for fast and easy transactions.</div>
+        <div id="paymentHelp" class="faq-a">We accept GCash and MariBank for fast and easy transactions.</div>
       </div>
     </div>
   </div>
@@ -633,7 +633,7 @@
         <br>Transactions are handled through Facebook or On-Site Checkout.
       </div>
       <div class="facebook-buttons">
-        <a href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer" class="facebook-btn">📱 MAIN FACEBOOK</a>
+        <a data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer" class="facebook-btn">📱 MAIN FACEBOOK</a>
         <a href="https://www.facebook.com/profile.php?id=61594901001557" target="_blank" rel="noopener noreferrer" class="facebook-btn">📱 SECOND FACEBOOK</a>
       </div>
     </div>
@@ -769,7 +769,7 @@
     <button class="chat-close-btn" onclick="Support.toggle()">✕</button>
   </div>
   <div class="support-tools">
-    <button id="askHuman">Talk to a person</button><a href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer">Facebook</a>
+    <button id="askHuman">Talk to a person</button><a data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer">Facebook</a>
     <span>AI support · English / Tagalog / Taglish. Recent messages may go to OpenAI. Never share passwords, OTPs or payment details.</span>
   </div>
   <div class="chat-body" id="chatBodyContainer" role="log"><div class="chat-agent-msg">Hi! Kumusta? Send an ORD- code from your checkout browser or ask about the store.</div></div>
@@ -834,7 +834,7 @@
         <div id="modeFb" style="display: none;">
           <div class="step-list" style="color: var(--muted); font-size: 12px; line-height: 1.6; padding: 10px 0;">
             <div class="step-item" style="margin-bottom: 8px;"><b>Step 1:</b> Copy the <b>Item ID</b> above.</div>
-            <div class="step-item"><b>Step 2:</b> Message me on Facebook (<a href="https://www.facebook.com/mark.bnsacc1" target="_blank" style="color: var(--green-light); text-decoration: underline;">Main FB</a> or <a href="https://www.facebook.com/profile.php?id=61594901001557" target="_blank" style="color: var(--green-light); text-decoration: underline;">Second FB</a>) and send the ID of the item you want to buy.</div>
+            <div class="step-item"><b>Step 2:</b> Message me on Facebook (<a data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" style="color: var(--green-light); text-decoration: underline;">Main FB</a> or <a href="https://www.facebook.com/profile.php?id=61594901001557" target="_blank" style="color: var(--green-light); text-decoration: underline;">Second FB</a>) and send the ID of the item you want to buy.</div>
           </div>
         </div>
 
@@ -865,7 +865,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/api/browser-config"></script>
-<script src="marketplace-client.js"></script>
+<script src="marketplace-client.js"></script><script src="store-controls.js"></script>
 <script src="support-client.js"></script>
 <script>
   const ITEMS_PER_PAGE = 20;
@@ -1340,7 +1340,7 @@
     `).join('');
     Activity.filter();
     for(const [i,card] of Array.from(container.children).entries()){
-      Stock.history(card,data[i]);Activity.order(card,data[i]);if(data[i].payment||data[i].inventory_state==='sold'||data[i].status!=='Processing')continue;
+      Stock.history(card,data[i]);Activity.order(card,data[i]);if(data[i].payment||data[i].status!=='Processing'||data[i].inventory_state&&(data[i].inventory_state!=='held'||Date.parse(data[i].reserved_until)<=Date.now()))continue;
       const btn=document.createElement('button');
       btn.className='buy-btn';btn.textContent='Report payment submitted';
       btn.onclick=async()=>{
@@ -1384,19 +1384,6 @@
       return "₱" + phpNumber.toLocaleString("en-PH");
     }
   }
-
-  const tickerMessages = [
-    "🔥 Mark S. successfully purchased Roblox Steal an Egg account via GCash!",
-    "⚡ Kyla R. bought Minecraft Full Access account via MariBank!",
-    "🚀 John D. grabbed a Blox Fruits account securely!",
-    "💎 Sarah M. completed a Digital Goods transaction instantly!"
-  ];
-  let tickerIndex = 0;
-  setInterval(() => {
-    tickerIndex = (tickerIndex + 1) % tickerMessages.length;
-    const tickerEl = document.getElementById('tickerText');
-    if(tickerEl) tickerEl.textContent = tickerMessages[tickerIndex];
-  }, 5000);
 
   async function loadSettings() {
     try {
@@ -1585,7 +1572,9 @@
   function openImageModal(url) {
     const modal = document.getElementById("imageModal");
     const modalImg = document.getElementById("modalFullImage");
-    modalImg.src = url;
+    const safe=StoreControls.productURL(url)
+    if(!safe)return
+    modalImg.src = safe;
     modal.style.display = "flex";
   }
 
@@ -1614,6 +1603,10 @@
       const result = await Support.call({...payload, request:checkoutAttempt.request});
       if(!result.code)throw Error('Check order history before retrying.')
       uniqueOrderCode = result.code;
+      if(result.state&&result.state!=='held'||result.expires&&Date.parse(result.expires)<=Date.now()){
+        checkoutAttempt=null;loadAccounts()
+        throw Error('Check order '+result.code+' in your history before paying. This reservation is no longer active.')
+      }
       if(result.expires)field('holdReceipt').textContent=result.quantity+' units · '+result.total+' · '+result.state+' until '+new Date(result.expires).toLocaleString()
       field('quantityBox').hidden=true
       loadAccounts();
@@ -1935,6 +1928,7 @@
     const [{data}]=await Promise.all([supabaseClient.from('accounts').select('*'),Stock.refresh()]);
     if(data) {
       accounts = data.filter(acc => String(acc.status).toLowerCase() === "available");
+      for(const a of accounts)a.image_url=StoreControls.productURL(a.image_url);
       updateCategoryCounts();
       applyFilters();
       updateLiveClock();
@@ -1975,7 +1969,7 @@
 
   loadAccounts();
   loadLatestVouches();
-  loadSettings();
+  loadSettings();StoreControls.load();
   checkShopAvailability();
   setupVisitorCounter();
 

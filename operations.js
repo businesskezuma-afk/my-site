@@ -56,7 +56,7 @@ const Operations=(()=>{
      for(const c of rows){
        const row=make('article','','notice')
        row.append(make('strong',c.name||'Customer'),make('span',c.email),make('span',c.status+' · '+c.conversations+' support conversations'))
-       for(const code of c.orders||[])row.append(button(code,()=>{$('orderSearchInput').value=code;$('orderFilter').value='';filterOrdersAdmin();$('orders').scrollIntoView()}))
+       for(const code of c.orders||[])row.append(button(code,()=>{$('orderSearchInput').value=code;$('orderFilter').value='';$('paymentFilter').value='';filterOrdersAdmin();$('orders').scrollIntoView()}))
        list.append(row)
      }
    }catch{list.textContent='Customer search unavailable.'}
