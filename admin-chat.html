@@ -84,7 +84,7 @@
   .empty-chat { text-align: center; color: var(--muted); margin: auto; font-size: 13px; font-weight: bold; }
 </style>
 <link rel="stylesheet" href="support.css">
-</head>
+<link rel="stylesheet" href="market.css"></head>
 <body>
 
 <div class="top-bar">
@@ -96,7 +96,8 @@
 
 <div class="main-layout">
   <div class="conv-sidebar">
-    <div class="sidebar-header">Active Conversations (<span id="convCount">0</span>)</div>
+    <div class="sidebar-header">Conversations (<span id="convCount">0</span>)</div>
+    <input type="search" id="chatQuery" placeholder="Find conversation ID" aria-label="Conversation ID"><select id="chatFilter" aria-label="Queue"><option value="">All recent</option><option value="waiting">Waiting</option><option value="human">Human support</option><option value="ai">Automated</option><option value="archived">Archived</option></select>
     <div class="conv-list" id="conversationsList">
       <div style="padding: 20px; text-align: center; color: var(--muted); font-size: 12px;">Loading conversations...</div>
     </div>

@@ -39,7 +39,7 @@
   .section-title { font-size: 13px; font-weight: 900; color: #fff; margin-bottom: 16px; border-left: 3px solid var(--green); padding-left: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
   
-  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,280px), 1fr)); gap: 16px; margin-bottom: 16px; }
   .form-group { margin-bottom: 14px; }
   .form-group label { display: block; margin-bottom: 6px; font-size: 10px; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; }
   .form-control { width: 100%; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border-light); border-radius: 10px; color: #fff; font-size: 12px; outline: none; transition: 0.2s; }
@@ -81,7 +81,7 @@
     .stats-grid { grid-template-columns: 1fr; }
   }
 </style>
-<link rel="stylesheet" href="market.css"><script src="stock-admin.js"></script></head>
+<link rel="stylesheet" href="market.css"><script src="stock-admin.js"></script><script src="activity.js"></script><script src="operations.js"></script></head>
 <body>
 
 <div id="loginOverlay" class="login-overlay">
@@ -102,30 +102,15 @@
     <div class="header-actions">
       <a href="admin-chat.html" class="btn primary">💬 Live Chat Dashboard</a>
       <a href="index.html" class="btn">View Marketplace</a>
-      <button class="btn danger" onclick="logout()">Logout</button>
+      <details><summary>Staff account</summary><span id="staffEmail"></span> <button class="btn danger" onclick="logout()">Logout</button></details>
     </div>
   </div>
 
-  <!-- Overview Statistics Cards -->
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-label">Total Available Items</div>
-      <div class="stat-value green" id="statTotalItems">0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Pending Orders</div>
-      <div class="stat-value" id="statPendingOrders">0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Total Completed Sales</div>
-      <div class="stat-value green" id="statCompletedSales">₱0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Open Support Chats</div>
-      <div class="stat-value" id="statOpenChats">0</div>
-    </div>
-  </div>
-
+  <nav id="opsNav"><button class="btn" onclick="this.parentNode.classList.toggle('expanded')">Menu / <span id="trail">Overview</span></button><a href="#overview">Overview</a><a href="#customers">Customers</a></nav>
+  <section id="overview" class="opanel"><div class="section-title">Store overview</div><div id="opsStats">Loading statistics…</div>
+  <h3>Orders · past week</h3><div id="opsChart"></div>
+  <details><summary>Notifications (<span id="inboxCount"></span>)</summary><button class="btn" onclick="Activity.inbox(true,0)">Mark all read</button><div id="inboxRows"></div></details></section>
+  <section id="customers" class="opanel"><div class="section-title">Customers</div><form onsubmit="Operations.customers(event)"><input type="search" id="customerQuery" class="form-control" placeholder="Search by name or email" required minlength="2"><button class="btn">Find customer</button></form><div id="customerResults"></div></section>
   <div class="card">
     <div class="section-title">Shop Controls & Settings</div>
     <div style="display: flex; gap: 15px; flex-wrap: wrap; align-items: center;">
@@ -136,7 +121,7 @@
           <option value="offline">Offline (Message Only)</option>
         </select>
       </div>
-      <div style="flex: 1; min-width: 250px;">
+      <div style="flex: 1; min-width: min(100%,250px);">
         <label style="font-size: 10px; color: var(--muted); display: block; margin-bottom: 6px; font-weight: 800;">PROMO BANNER TEXT:</label>
         <div style="display: flex; gap: 8px;">
           <input type="text" id="bannerInput" class="form-control" placeholder="Enter announcement banner text...">
@@ -155,10 +140,10 @@
       <div style="overflow:auto;max-height:360px">
         <table><thead><tr><th>Date</th><th>Type</th><th>Recipient</th><th>Status</th><th>Attempts</th><th>Action</th></tr></thead><tbody id="mailRows"></tbody></table>
       </div>
-    </details>
+    </details></div><div class="card">
     <div class="section-title">Manage On-Site Orders</div>
     <div style="margin-bottom: 16px;">
-      <input type="text" id="orderSearchInput" class="form-control" placeholder="🔎 Search by Order Code (e.g. ORD-XXXXXX)..." oninput="filterOrdersAdmin()">
+      <input type="text" id="orderSearchInput" class="form-control" placeholder="Order, customer, item or payment" oninput="filterOrdersAdmin()"><select id="orderFilter" aria-label="Order status" class="form-control" onchange="filterOrdersAdmin()"><option value="">All statuses</option><option>Pending</option><option>Processing</option><option>Completed</option><option>Cancelled</option></select>
     </div>
     <div style="overflow-x: auto;">
       <table>
@@ -317,7 +302,7 @@
   </div>
 
   <div class="card">
-    <div class="section-title">Manage Customer Vouches</div>
+    <div class="section-title">Review moderation</div><input id="reviewSearch" type="search" class="form-control" placeholder="Search reviews" oninput="Operations.reviews(reviewRows)"><select id="reviewState" class="form-control" aria-label="Review status" onchange="Operations.reviews(reviewRows)"><option value="">All reviews</option><option>Pending</option><option>Approved</option><option>Archived</option></select>
     <div style="overflow-x: auto;">
       <table>
         <thead>
@@ -340,6 +325,8 @@
 
   <div class="card">
     <section class="kpanel" id="inventory"><h2>Item inventory</h2><p id="stockTotals"></p>
+<label>Game<select id="stockGame" onchange="Inventory.render()"><option value="">All games</option></select></label>
+<label>Stock level<select id="stockLevel" onchange="Inventory.render()"><option value="">All levels</option><option>Available</option><option>Low</option><option>Sold out</option><option>Disabled</option><option>Initialize</option></select></label>
 <label>Search by ID, title or game<input type="search" id="stockSearch" oninput="Inventory.render()"></label>
 <div id="stockList">Loading inventory…</div><div id="moves"></div></section>
 <div class="section-title">Manage Inventory</div>
@@ -406,7 +393,12 @@
     const allowed = await verifiedAdmin(supabaseClient);
     document.getElementById('loginOverlay').style.display = allowed ? 'none' : 'flex';
     document.getElementById('adminContent').style.display = allowed ? 'block' : 'none';
-    if (allowed) loadAdminData();
+    if (allowed && !document.getElementById('overview').dataset.ready) {
+      document.getElementById('overview').dataset.ready='yes';
+      Operations.init();loadAdminData();
+      const {data}=await supabaseClient.auth.getUser();
+      document.getElementById('staffEmail').textContent=data.user?.email||'';
+    } else if(!allowed && document.getElementById('overview').dataset.ready) location.reload();
     return allowed;
   }
 
@@ -443,11 +435,16 @@
 
   checkSession();
 
-  function updateShopStatus(val) {
-    localStorage.setItem('shop_availability', val);
-    alert('Shop status updated successfully!');
+  async function updateShopStatus(value){
+    const {error}=await supabaseClient.from('settings').upsert({key:'shop_status',value},{onConflict:'key'});
+    if(error){alert('Could not save shop status.');await loadShopStatus()}
   }
-
+  async function loadShopStatus(){
+    const {data,error}=await supabaseClient.from('settings').select('value').eq('key','shop_status').maybeSingle();
+    const select=document.getElementById('shopStatusSelect');
+    select.disabled=!!error;
+    select.value=data?.value||'online';
+  }
   async function loadBannerAdmin() {
     try {
       const { data } = await supabaseClient
@@ -468,7 +465,7 @@
     const text = document.getElementById('bannerInput').value.trim();
     const { error } = await supabaseClient
       .from('settings')
-      .upsert({ key: 'site_announcement', value: text });
+      .upsert({ key: 'site_announcement', value: text },{onConflict:'key'});
 
     if (error) {
       alert('Error saving banner: ' + error.message);
@@ -477,7 +474,6 @@
     }
   }
 
-  document.getElementById('shopStatusSelect').value = localStorage.getItem('shop_availability') || 'online';
 
   function toggleGameFields() {
     const game = document.getElementById('itemGame').value;
@@ -501,45 +497,15 @@
   }
 
   async function loadAdminData() {
-    loadBannerAdmin();
+    loadShopStatus();loadBannerAdmin();
     loadOrdersAdmin();
     loadInventoryAdmin();
     loadVouchesAdmin();
-    loadOverviewStats();
     toggleGameFields();
     calculateDiscountPreview();
   }
 
-  async function loadOverviewStats() {
-    try {
-      const { data: accountsData } = await supabaseClient.from('accounts').select('status');
-      if (accountsData) {
-        const availableCount = accountsData.filter(a => String(a.status || '').toLowerCase() === 'available').length;
-        document.getElementById('statTotalItems').textContent = availableCount;
-      }
-
-      const { data: ordersData, error: ordersError } = await supabaseClient.from('orders').select('*');
-      if (ordersError) throw ordersError;
-      if (ordersData) {
-        const pendingCount = ordersData.filter(o => String(o.status || '').toLowerCase() === 'processing').length;
-        document.getElementById('statPendingOrders').textContent = pendingCount;
-
-        const totalSales = ordersData
-          .filter(o => String(o.status || '').toLowerCase() === 'completed')
-          .reduce((acc, o) => {
-            const p = parseFloat(String(o.price || "").replace(/[^0-9.-]/g, "")) || 0;
-            return acc + p;
-          }, 0);
-        document.getElementById('statCompletedSales').textContent = '₱' + totalSales.toLocaleString("en-PH");
-      }
-
-      const chats = document.getElementById('statOpenChats');
-      try { chats.textContent = (await Support.call({op:'list',staff:true})).length; }
-      catch (err) { chats.textContent = '—'; chats.title = err.message; }
-    } catch (err) {
-      console.error('Error loading overview stats:', err);
-    }
-  }
+  function loadOverviewStats(){return Operations.metrics()}
 
   async function loadOrdersAdmin() {
     try {
@@ -547,7 +513,7 @@
       if(error) throw error;
 
       allOrdersData = data || [];
-      renderOrdersTable(allOrdersData);
+      filterOrdersAdmin();
       loadOverviewStats();
     } catch(err) {
       console.error(err);
@@ -599,7 +565,7 @@
     }).join('');
     Array.from(tbody.rows).forEach((row,index)=>{
       const order=ordersList[index];
-      Inventory.order(row,order);
+      Inventory.order(row,order);Operations.order(row,order);
       const verify=row.querySelector('[data-payment]');
       if(verify)verify.onclick=async()=>{
         if(!confirm('Confirm you independently verified payment for '+order.order_id+'?'))return;
@@ -616,12 +582,8 @@
 
   function filterOrdersAdmin() {
     const query = document.getElementById('orderSearchInput').value.trim().toLowerCase();
-    if(!query) {
-      renderOrdersTable(allOrdersData);
-      return;
-    }
-    const filtered = allOrdersData.filter(o => String(o.order_id || "").toLowerCase().includes(query));
-    renderOrdersTable(filtered);
+    const state=document.getElementById('orderFilter').value;
+    renderOrdersTable(allOrdersData.filter(o=>(!state||state===o.status)&&[o.order_id,o.customer_name,o.item_id,o.payment_method].join(' ').toLowerCase().includes(query)));
   }
 
   async function updateOrderStatus(orderId, newStatus, itemId) {
@@ -637,13 +599,7 @@
             .eq('id', itemId)
             .select();
 
-          if (accountError || !updatedData || updatedData.length === 0) {
-            const { error: retryError } = await supabaseClient
-              .from('accounts')
-              .update({ status: 'Sold' })
-              .ilike('id', itemId).select('id').single();
-            if (retryError) throw new Error('Order updated, but inventory needs manual review.');
-          }
+          if(accountError||updatedData?.length!==1)throw new Error('Order updated, but inventory needs manual review.');
         }
       }
 
@@ -692,46 +648,22 @@
         `;
       }).join('');
       tbody.querySelectorAll('.edit-listing').forEach((button, index) => {
+        button.closest('tr').dataset.title=data[index].account||'';
         button.addEventListener('click', () => editItem(data[index]));
       });
-      loadOverviewStats();
     } catch(err) {
       console.error(err);
       tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">Error loading inventory.</td></tr>`;
     }
   }
 
-  async function loadVouchesAdmin() {
-    const tbody = document.getElementById('vouchesTableBody');
-    try {
-      const { data, error } = await supabaseClient.from('vouches').select('id,customer_name,game,rating,feedback,status,date_added').order('date_added', { ascending: false });
-      if(error) throw error;
-
-      if(!data || data.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--muted);">No customer reviews submitted yet.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = data.map(v => `
-        <tr>
-          <td>${escapeHTML(v.date_added)}</td>
-          <td><b>${escapeHTML(v.customer_name)}</b></td>
-          <td>${escapeHTML(v.game)}</td>
-          <td>${escapeHTML(v.rating)} ★</td>
-          <td style="max-width: 250px; word-break: break-word;">${escapeHTML(v.feedback)}</td>
-          <td><span class="status-badge ${v.status === 'Approved' ? 'status-available' : 'status-pending'}">${escapeHTML(v.status)}</span></td>
-          <td>
-            ${v.status === 'Pending' ? `<button class="btn primary" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" data-id="${escapeHTML(v.id)}" onclick="approveVouch(this.dataset.id)">Approve</button>` : ''}
-            <button class="btn danger" style="padding: 6px 10px; font-size: 10px; position: relative; z-index: 10;" data-id="${escapeHTML(v.id)}" onclick="deleteVouch(this.dataset.id)">Delete</button>
-          </td>
-        </tr>
-      `).join('');
-    } catch(err) {
-      console.error(err);
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--danger);">Error loading vouches.</td></tr>`;
-    }
+  let reviewRows=[];
+  async function loadVouchesAdmin(){
+    const {data,error}=await supabaseClient.from('vouches').select('id,customer_name,game,rating,feedback,status,date_added,image_url,staff_response,archived_at,proof_hidden').order('date_added',{ascending:false});
+    reviewRows=data||[];
+    Operations.reviews(reviewRows);
+    if(error)document.getElementById('vouchesTableBody').rows[0].cells[0].textContent='Unable to load reviews. Check staff permissions.';
   }
-
   const descriptionField = document.getElementById('dgDescription');
   document.getElementById('addForm').addEventListener('submit', async function(e) {
     e.preventDefault();
@@ -954,28 +886,6 @@
         loadInventoryAdmin();
       } catch(err) {
         alert('Error deleting listing: ' + err.message);
-      }
-    }
-  }
-
-  async function approveVouch(id) {
-    try {
-      const { error } = await supabaseClient.from('vouches').update({ status: 'Approved' }).eq('id', id);
-      if(error) throw error;
-      loadVouchesAdmin();
-    } catch(err) {
-      alert('Error approving review: ' + err.message);
-    }
-  }
-
-  async function deleteVouch(id) {
-    if(confirm('Are you sure you want to delete this review?')) {
-      try {
-        const { error } = await supabaseClient.from('vouches').delete().eq('id', id);
-        if(error) throw error;
-        loadVouchesAdmin();
-      } catch(err) {
-        alert('Error deleting review: ' + err.message);
       }
     }
   }

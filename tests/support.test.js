@@ -99,3 +99,10 @@ test('quantity checkout validates snapshots and rejects discount overrides',()=>
   for(const mutation of [{quantity:0},{quantity:-1},{quantity:1.3},{quantity:'2'},{unitPrice:-1},{discount:100},{quantity:1000001}])
     assert.throws(()=>parse({...order,...mutation}))
 })
+
+test('reviews accept critical feedback but reject invalid codes, stars and empty text',()=>{
+  const review={op:'review',request:randomUUID(),name:'Tester',code:'ORD-TEST1024',rating:2,feedback:'Slow delivery'}
+  assert.equal(parse(review).arg.rating,2)
+  for(const change of [{rating:0},{rating:6},{rating:1.5},{rating:'1'},{feedback:' '},{feedback:'a'.repeat(2001)},{code:'123'}])
+    assert.throws(()=>parse({...review,...change}))
+})

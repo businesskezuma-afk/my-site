@@ -83,15 +83,23 @@ create function public.kez_store_metrics() returns jsonb language plpgsql securi
 begin
  if not public.is_store_admin() then raise exception 'Staff required';end if;
  return jsonb_build_object(
+ 'products',(select count(*) from public.accounts),
+ 'available',(select count(*) from public.accounts a left join stock_private.balance b on b.product=a.id where a.status='Available' and (lower(trim(a.listing_type)) is distinct from 'item' or b.total>b.held)),
+ 'units',(select coalesce(sum(total),0) from stock_private.balance),
+ 'low',(select count(*) from stock_private.balance b join public.accounts a on a.id=b.product where a.status='Available' and total-held between 1 and threshold),
+ 'sold_out',(select count(*) from stock_private.balance b join public.accounts a on a.id=b.product where a.status='Available' and total=held),
  'customers',(select count(*) from auth.users where deleted_at is null),
  'orders',(select count(*) from public.orders),
  'completed',(select count(*) from public.orders where status='Completed'),
  'cancelled',(select count(*) from public.orders where status='Cancelled'),
  'pending',(select count(*) from public.orders where status in ('Processing','Pending')),
- 'support',(select count(*) from support_private.threads t where mode<>'archived' and (select actor from support_private.posts where thread=t.id order by seq desc limit 1)='customer'),
+ 'support',(select count(*) from support_private.threads t where mode<>'archived' and t.updated_at>now()-interval '10 minutes' and (select actor from support_private.posts where thread=t.id order by seq desc limit 1)='customer'),
  'revenue',(select coalesce(sum(case when o.quantity is not null then o.quantity*o.unit_price when replace(o.price::text,',','')~'^₱?[0-9]+([.][0-9]+)?$' then replace(replace(o.price::text,',',''),'₱','')::numeric end),0)
  from public.orders o left join mail_private.owners m on m.order_pk=o.id where o.status<>'Cancelled' and (o.inventory_state='sold' or (o.inventory_state is null and m.payment='verified'))),
- 'trend',(select coalesce(jsonb_agg(t),'[]'::jsonb) from (select date_added::date as day,count(*) as orders from public.orders where date_added::date>=current_date-6 group by 1 order by 1)t));
+ 'trend',(select coalesce(jsonb_agg(t),'[]'::jsonb) from (select o.date_added::date as day,count(*) as orders,
+ coalesce(sum(case when o.quantity is not null then o.quantity*o.unit_price when replace(o.price::text,',','')~'^₱?[0-9]+([.][0-9]+)?$' then replace(replace(o.price::text,',',''),'₱','')::numeric end)
+ filter(where o.status<>'Cancelled' and (o.inventory_state='sold' or (o.inventory_state is null and m.payment='verified'))),0) as sales
+ from public.orders o left join mail_private.owners m on m.order_pk=o.id where o.date_added::date>=current_date-6 group by 1 order by 1)t));
 end $$;
 create function public.kez_customers(q text) returns jsonb language plpgsql security definer set search_path='' as $$
 begin

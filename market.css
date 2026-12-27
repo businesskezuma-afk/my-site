@@ -51,3 +51,44 @@ button:disabled{cursor:not-allowed;opacity:.58}
 #dashboardModal .dashboard-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 #dashboardModal .dash-tab-btn{min-width:0}
 @media(max-width:540px){#dashboardModal .dashboard-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Store operations and review pages */
+#opsNav,.opanel,.reviewTile,#opsStats>div{background:#0c1411;border:1px solid #213a2c;border-radius:16px;padding:20px;margin-bottom:18px}
+#opsNav{display:flex;flex-wrap:wrap;gap:4px;padding:10px;position:sticky;top:0;z-index:9}
+#opsNav a{color:#cae8d8;font-size:13px;text-decoration:none;padding:10px;border-radius:9px}
+#opsNav a:hover,#opsNav a:focus-visible{background:#183c28;color:#53ffa3}
+#opsNav button{display:none}
+#adminContent>*{scroll-margin-top:85px}
+#opsStats,.trust .reviews-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+#opsStats{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+#opsStats>div{padding:15px;background:#10221b;margin:0;overflow-wrap:anywhere}
+#opsStats strong,.score strong{display:block;color:#64ffac;font-size:24px}
+#opsStats span,.reviewTile small,.opanel label{color:#b3cabc;font-size:13px}
+#opsChart,#ratingStats{display:grid;gap:8px;margin:16px 0}
+#opsChart progress,#ratingStats progress{accent-color:#39e887;width:50%;margin-inline:8px}
+#adminContent .form-control{margin-block:6px}
+#adminContent summary{cursor:pointer;padding:10px 0;color:#80eeb1}
+#adminContent td textarea{display:block;min-width:180px;background:#08120c;color:white}
+#vouchesTableBody td:nth-child(5),.reviewTile blockquote,.response{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+#vouchesTableBody td:nth-child(5){min-width:180px;max-width:340px}
+.reviewTile{margin:0;min-width:0}
+.reviewTile blockquote{margin:18px 0}
+.reviewTile img{max-width:100%;border-radius:12px}
+.response{border-left:2px solid #60f194;padding:12px;background:#13231a}
+#chatFilter,#chatQuery{padding:10px;background:#0e1912;color:white;border:1px solid #274835;min-width:0;max-width:100%}
+@media(min-width:1350px){
+ #adminContent.container{padding-left:184px}
+ #opsNav{position:fixed;left:max(10px,calc(50% - 660px));top:105px;width:154px;flex-direction:column;max-height:75vh;overflow:auto}
+}
+@media(max-width:760px){
+ #opsNav button{display:block}
+ #opsNav:not(.expanded) a{display:none}
+ .opanel{padding:12px}
+ #opsStats{grid-template-columns:1fr 1fr}
+ #opsStats strong{font-size:19px}
+ #adminContent .header-actions{display:flex;flex-wrap:wrap;gap:6px}
+}
+
+
+#overview h3{margin-top:22px}
+#adminContent .form-group{min-width:0}

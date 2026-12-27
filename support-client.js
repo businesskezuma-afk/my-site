@@ -30,7 +30,7 @@ const Support = (() => {
     if(!res.ok){
       if(res.status===401)ready=null
       const message=({400:'Check your input.',401:'Session expired. Retry or sign in again.',
-        403:'Access denied.',409:'Item unavailable or conversation archived.',429:'Please wait one minute before retrying.'})[res.status]
+        403:'Access denied.',409:data.op==='review'?'This order is ineligible or already reviewed.':'Item unavailable or conversation archived.',429:'Please wait one minute before retrying.'})[res.status]
       throw Error(message||'Support service unavailable. Retry or contact us via Facebook.')
     }
     return res.json()
@@ -55,8 +55,8 @@ const Support = (() => {
   }
   function render(data){
     if(admin){
-      $('chatInputArea').style.display=data.thread?'flex':'none'
-      $('staffActions').hidden=!data.thread
+      $('chatInputArea').style.display=data.thread&&data.mode!=='archived'?'flex':'none'
+      $('staffActions').hidden=!data.thread||data.mode==='archived'
       $('chatHeaderTitle').textContent=data.thread?'Conversation '+data.thread.slice(0,8)+' · '+data.mode:'Select a conversation'
     }else{
       $('chatHeaderTitle').textContent=data.mode==='human'?'💬 Human support':'💬 Live Support'
@@ -85,11 +85,13 @@ const Support = (() => {
     try{
       if(admin){
         const list=await call({op:'list',staff:true})
-        $('convCount').textContent=list.length
-        $('conversationsList').replaceChildren(...list.map(t=>{
+        const filter=$('chatFilter').value,query=$('chatQuery').value.toLowerCase().trim()
+        const visible=list.filter(t=>(!filter||t.mode===filter||(filter==='waiting'&&t.waiting&&t.mode!=='archived'))&&t.id.toLowerCase().includes(query))
+        $('convCount').textContent=visible.length
+        $('conversationsList').replaceChildren(...visible.map(t=>{
           const button=node('button','conv-item'+(active===t.id?' active':''),'')
           button.append(node('span','conv-name','Customer '+t.id.slice(0,8)),node('span','conv-preview',
-            (t.mode==='human'?'Human support':'AI support')+' · '+new Date(t.updated_at).toLocaleTimeString()))
+            (t.waiting&&t.mode!=='archived'?'Waiting':t.mode)+' · '+new Date(t.updated_at).toLocaleTimeString()))
           button.onclick=()=>{
             if(busy||active===t.id)return
             active=t.id;pending=null;input.value='';render({});refresh()
@@ -182,6 +184,9 @@ const Support = (() => {
     $('askHuman').onclick=()=>send('human')
     if(admin){
       $('archiveChat').onclick=()=>send('archive')
+      $('chatFilter').onchange=refresh
+      let searchTimer
+      $('chatQuery').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(refresh,300)}
       watch('staff')
       refresh()
       timer=setInterval(refresh,12000)

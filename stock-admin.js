@@ -63,6 +63,8 @@ const Inventory=(()=>{
    for(const item of products){
      const p=String(item.id),b=balances.get(p),n=b?b.total-b.held:0
      if(b){held+=b.held;if(item.status==='Available'){available+=n;if(!n)out++;else if(n<=b.threshold)low++}}
+     const level=item.status!=='Available'?'Disabled':!b?'Initialize':!n?'Sold out':n<=b.threshold?'Low':'Available'
+     if(el('stockGame').value&&el('stockGame').value!==item.game||el('stockLevel').value&&el('stockLevel').value!==level)continue
      if(![item.game,p,item.account].join(' ').toLowerCase().includes(q))continue
      const row=node('div','','kline')
      row.append(node('strong',p+' · '+item.game+' · '+(item.account||'')),
@@ -77,6 +79,9 @@ const Inventory=(()=>{
  }
  async function load(data){
    products=data.filter(i=>String(i.listing_type).trim().toLowerCase()==='item')
+   const games=el('stockGame'),choice=games.value
+   games.replaceChildren(new Option('All games',''),...[...new Set(products.map(p=>p.game).filter(Boolean))].sort().map(g=>new Option(g,g)))
+   if([...games.options].some(o=>o.value===choice))games.value=choice
    const {data:rows,error}=await supabaseClient.rpc('kez_stock_admin',{p:null})
    balances=new Map((rows||[]).map(b=>[b.product,b]))
    if(error){el('stockList').textContent='Inventory unavailable. Check the stock migration and staff permissions.';return}

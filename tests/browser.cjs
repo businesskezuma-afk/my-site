@@ -25,7 +25,10 @@ if(u.hostname.endsWith('supabase.co'))errors.push('live request')
 if(u.hostname!=='test.invalid')return r.abort()
 if(u.pathname==='/api/browser-config')return r.fulfill({contentType:'application/javascript',body:'window.kezSandbox='+(configured?JSON.stringify({url:'https://test.invalid',key:'test'}):'null')})
 if(u.pathname==='/api/support'){
- const {op}=r.request().postDataJSON()
+ const {op,thread}=r.request().postDataJSON()
+ if(op==='history'&&r.request().headers().referer?.includes('vouch.html'))return r.fulfill({json:[{order_id:'ORD-TEST1024',status:'Completed',game:'Blox Fruits',price:30,item_id:'ITEM-TEST'}]})
+ if(op==='list')return r.fulfill({json:['human','archived'].map(mode=>({id:mode+'12345678',mode,waiting:mode==='human',updated_at:'2026-12-26'}))})
+ if(op==='read')return r.fulfill({json:{thread:thread||'customer',mode:thread?.startsWith('archived')?'archived':'human',posts:[{actor:'customer',seq:1,body:'Available pa po ang Sandbox fruit?'},{actor:'admin',seq:2,body:'Check the stock count on the listing before checkout.'}]}})
  return r.fulfill({json:op==='history'?[{order_id:'ORD-TEST-1024',game:'Blox Fruits',payment_method:'GCash',status:'Processing',quantity:2,unit_price:30,price:'₱60',inventory_state:'held',item_id:'ITEM-TEST',placed_at:'2026-12-26'}]:{}})
 }
 if(u.pathname==='/rest/v1/rpc/kez_inbox'){
@@ -35,7 +38,7 @@ if(u.pathname==='/rest/v1/rpc/kez_inbox'){
 if(u.pathname.startsWith('/auth/')){
  if(r.request().method()==='PUT')Object.assign(profile,r.request().postDataJSON().data||{})
 calls.push(u.pathname)
-const user={id:'test',email:'tester@example.invalid',email_confirmed_at:'2026-01-01',app_metadata:staff?{store_admin:true}:{},user_metadata:{...profile,support_admin:true,full_name:'Tester'}}
+const user={id:'test',email:'tester@example.invalid',email_confirmed_at:'2026-01-01',app_metadata:staff?{store_admin:true,support_admin:true}:{},user_metadata:{...profile,support_admin:true,full_name:'Tester'}}
 if(u.pathname.endsWith('/signup')){deliver('signup');return r.fulfill({json:user})}
 if(u.pathname.endsWith('/verify')){
  const {type,token_hash}=r.request().postDataJSON()
@@ -48,6 +51,8 @@ return r.fulfill({json:u.pathname.endsWith('/user')?user:{}})
 if(u.pathname==='/rest/v1/accounts')return r.fulfill({json:[{id:'ITEM-TEST',listing_type:'Item',game:'Blox Fruits',account:'Sandbox fruit',price:30,status:'Available',product_description:'Sandbox item\nDelivery through Live Support'}]})
 if(u.pathname==='/rest/v1/rpc/kez_stock')return r.fulfill({json:[{product:'ITEM-TEST',available:stock,low:stock<=3,minutes:15}]})
 if(u.pathname==='/rest/v1/rpc/kez_stock_admin')return r.fulfill({json:[{product:'ITEM-TEST',total:25,held:0,threshold:3,minutes:15}]})
+if(u.pathname==='/rest/v1/rpc/kez_store_metrics')return r.fulfill({json:{products:1,available:1,units:25,low:0,sold_out:0,orders:16,pending:4,completed:10,cancelled:2,revenue:720,customers:11,support:1,trend:[2,3,4,1,6].map((orders,i)=>({orders,sales:[60,120,180,0,360][i],day:'2026-12-'+(22+i)}))}})
+if(['/rest/v1/vouches','/rest/v1/rpc/kez_reviews'].includes(u.pathname))return r.fulfill({json:[5,2,4].map((rating,i)=>({id:i,date_added:'2026-12-26',customer_name:['A***','J***','M***'][i],rating,verified:i!==2,status:i?'Approved':'Pending',feedback:['Clear instructions and quick delivery.','Matagal ang hintay.','<img src=x>'][i],game:'Blox Fruits',staff_response:i===1?'Sorry for the wait. Please contact our support team.':''}))})
 if(u.pathname.startsWith('/rest/'))return r.fulfill({json:[]})
 const path='.'+(u.pathname==='/'?'/index.html':u.pathname)
 return fs.existsSync(path)?r.fulfill({path}):r.abort()
@@ -186,6 +191,17 @@ await p.fill('#adminEmail','staff@example.invalid')
 await p.fill('#adminPassword','synthetic1234')
 await p.click('#loginBtn')
 await p.locator('#stockList .kline').first().waitFor()
+async function capture(label,selector){
+ for(const width of [320,375,390,768,1440]){
+  await p.setViewportSize({width,height:900})
+  await p.evaluate(sel=>document.querySelector(sel).scrollIntoView({block:'start',behavior:'instant'}),selector)
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))errors.push(label+width+await p.evaluate(()=>[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth&&!e.closest('table')).slice(0,3).map(e=>e.tagName+e.id+'.'+e.className).join()))
+  if([390,1440].includes(width))await p.screenshot({path:'../'+label+'-'+width+'.png'})
+ }
+}
+await p.locator('#opsStats strong').first().waitFor()
+await capture('admin-overview','#adminContent')
+await capture('moderation','#moderation')
 await p.locator('#stockList').scrollIntoViewIfNeeded()
 await p.screenshot({path:'../stock-list.png'})
 await p.locator('#stockList').getByText('Edit',{exact:true}).click()
@@ -195,6 +211,33 @@ for(const width of [390,1440]){
  await p.locator('#stockEditor').scrollIntoViewIfNeeded()
  await p.screenshot({path:'../inventory-'+width+'.png'})
 }
+await p.goto('https://test.invalid/admin-chat.html')
+await p.locator('.conv-item').first().click()
+await p.locator('.msg-bubble').first().waitFor()
+await capture('admin-chat','body')
+await p.selectOption('#chatFilter','archived')
+await p.locator('.conv-item').filter({hasText:'archived'}).first().click()
+await p.waitForFunction(()=>document.querySelector('#chatHeaderTitle').textContent.includes(' · archived'))
+assert(await p.locator('#chatInputArea').isHidden())
+await p.goto('https://test.invalid/reviews.html')
+await p.locator('.reviewTile').first().waitFor()
+assert.equal(await p.locator('.reviewTile img').count(),0)
+await capture('reviews','body')
+await p.fill('#reviewQuery','Matagal')
+assert.equal(await p.locator('.reviewTile').count(),1)
+await p.goto('https://test.invalid/vouch.html')
+await p.fill('#vouchOrderCode','ORD-TEST1024')
+await p.getByText(/Verified & Completed/).waitFor()
+await p.fill('#customerName','Test buyer')
+await p.click('.star[data-value="2"]')
+await p.fill('#vouchFeedback','Matagal ang hintay.')
+await capture('vouch','body')
+await p.click('#submitBtn')
+await p.locator('#successContainer').waitFor()
+await p.goto('https://test.invalid/')
+await p.click('.chat-widget-btn')
+await p.getByText('Available pa po ang Sandbox fruit?').waitFor()
+await capture('support','body')
 }
 console.log(configured,calls,errors)
 assert.deepEqual(errors,[])

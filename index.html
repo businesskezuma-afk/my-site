@@ -1436,7 +1436,7 @@
         .eq('key', 'shop_status')
         .single();
 
-      const status = data ? data.value : (localStorage.getItem('shop_availability') || 'online');
+      const status = data ? data.value : 'online';
       const badge = document.getElementById('onlineBadgeContainer');
       const dot = document.getElementById('onlineDot');
       const text = document.getElementById('onlineText');
@@ -1950,12 +1950,8 @@
   async function loadLatestVouches() {
     const vouchesGrid = document.getElementById("vouchesGrid");
     try {
-      const { data, error } = await supabaseClient
-        .from('vouches')
-        .select('id,customer_name,game,rating,feedback,status,date_added')
-        .eq('status', 'Approved')
-        .order('date_added', { ascending: false })
-        .limit(4);
+      const {data:rows,error}=await supabaseClient.rpc('kez_reviews')
+      const data=Array.isArray(rows)?rows.slice(0,4):[];
 
       if (error) throw error;
 
@@ -1969,9 +1965,9 @@
           <div>
             <div class="vouch-header">
               <span class="vouch-name">${escapeHTML(v.customer_name)}</span>
-              <span class="vouch-stars">${'★'.repeat(Number(v.rating) || 5)}</span>
+              <span class="vouch-stars">${[1,2,3,4,5].includes(v.rating)?'★'.repeat(v.rating):'Unrated'}</span>
             </div>
-            <div class="vouch-game">${escapeHTML(v.game)}</div>
+            <div class="vouch-game">${escapeHTML(v.game)} ${v.verified?"· Verified purchase":""}</div>
             <div class="vouch-feedback">"${escapeHTML(v.feedback)}"</div>
           </div>
           <div class="vouch-date">${escapeHTML(v.date_added || '')}</div>
