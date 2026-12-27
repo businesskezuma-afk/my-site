@@ -62,6 +62,11 @@ test('Svix rejects changed and stale payloads before storage, records signed eve
 })
 test('legacy invite blocks unreviewed rows, unexpected fields and non-test mailboxes',async()=>{
   const valid={legacy_id:2,email:env.TEST_EMAIL,reviewed:true}
+  for(const legacy_id of [[2],Number.MAX_SAFE_INTEGER+1,'9223372036854775808']){
+    let sent=false
+    await assert.rejects(invite([{...valid,legacy_id}],env,async()=>{sent=true;return Response.json({})}),/Check input/)
+    assert.equal(sent,false)
+  }
   for(const input of [{reviewed:false},{password:'forbidden'},{email:'other@example.invalid'}])
     await assert.rejects(invite([{...valid,...input}],env,()=>assert.fail()))
   assert.equal(await invite([valid],env,async()=>Response.json({})),1)

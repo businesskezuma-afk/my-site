@@ -7,12 +7,17 @@ async function invite(rows,env,request=fetch){
   if(prod && env.APPROVED_INVITATION_BATCH!=='yes')throw Error('Batch not approved')
   if(!Array.isArray(rows)||rows.length>20)throw Error('Invalid batch')
   const seen=new Set()
+  const ids=new Set()
   for(const row of rows){
-    if(row.reviewed!==true || !/^\d+$/.test(String(row.legacy_id)) || typeof row.email!=='string' ||
+    const id=row?.legacy_id
+    if(!(typeof id==='string'||Number.isSafeInteger(id)) || !/^\d{1,19}$/.test(String(id)) ||
+      BigInt(id)>9223372036854775807n || ids.has(BigInt(id)) ||
+      row.reviewed!==true || typeof row.email!=='string' ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email) || (!prod && row.email!==env.TEST_EMAIL) ||
       seen.has(row.email.toLowerCase()) || Object.keys(row).some(k=>!['legacy_id','email','full_name','reviewed'].includes(k)))
       throw Error('Check input')
     seen.add(row.email.toLowerCase())
+    ids.add(BigInt(id))
   }
   for(const row of rows){
     const key=env.SUPABASE_SERVICE_ROLE_KEY
