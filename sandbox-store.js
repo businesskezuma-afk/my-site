@@ -32,7 +32,9 @@ const SandboxStore=(()=>{
    note.textContent='Test order only. No payment or delivery. '
    const release=Activity.button('Cancel reservation',async()=>{if(pending)await refresh('cancel')})
    release.id='releaseTest'
-   note.append(release)
+   const report=Activity.button('Report simulated payment',async()=>{if(pending)await refresh('report')})
+   report.id='reportTest'
+   note.append(report,release)
    try{pending=JSON.parse(sessionStorage.getItem('inventory-hold'))}catch{}
    setInterval(()=>{if(pending&&!document.hidden)refresh().catch(()=>{})},5000)
  }
@@ -46,8 +48,9 @@ const SandboxStore=(()=>{
      product_description:'Test item only. Your reservation lasts 45 seconds. No money will be collected.',image_url:id==='LAB-ITEM'?image:''}))
    updateCategoryCounts();applyFilters();updateLiveClock()
    if(order&&result.code){
-     const held=state==='held'
-     $('holdReceipt').textContent=held?result.quantity+' units · ₱'+result.total+' · Held until '+new Date(result.expires).toLocaleTimeString():state+' · '+available+' available'
+     const held=state==='held'||state==='submitted'
+     $('reportTest').hidden=state!=='held'
+     $('holdReceipt').textContent=held?(state==='submitted'?'Payment reported · ':'')+result.quantity+' units · ₱'+result.total+' · Held until '+new Date(result.expires).toLocaleTimeString():state+' · '+available+' available'
      $('releaseTest').hidden=!held
      $('tickerText').textContent='Inventory sandbox · '+result.code+' · '+state+' · '+available+' available · No charge'
      if(!held){pending=null;sessionStorage.removeItem('inventory-hold')}
@@ -63,6 +66,7 @@ const SandboxStore=(()=>{
    if(result.state==='held'){
      pending={request,item:payload.item}
      sessionStorage.setItem('inventory-hold',JSON.stringify(pending))
+     $('reportTest').hidden=false
      $('releaseTest').hidden=false
      $('holdReceipt').setAttribute('role','status')
    }
@@ -120,6 +124,37 @@ const SandboxStore=(()=>{
    }
    panel.append(Activity.make('h2','Item stock'),picker,summary,label,save,reload,note,
      Activity.make('small','Total includes reservations. Refresh after 45 seconds to check expired holds.'))
+   const queue=Activity.make('div',''),status=Activity.make('p','')
+   status.setAttribute('role','status')
+   let working=false
+   async function payments(action='queue',order){
+     if(working)return
+     working=true
+     queue.replaceChildren()
+     status.textContent='Checking reservations…'
+     try{
+       if(order){
+         const result=await staff.rpc('kez_lab_catalog',{action,sku_id:order.sku,rid_in:order.id})
+         if(result.error)throw Error()
+         status.textContent='Simulation · '+result.data+' · '+order.sku+' · '+order.qty+' units'
+         await sync(false)
+       }
+       const {data,error}=await staff.rpc('kez_lab_catalog',{action:'queue'})
+       if(error||!Array.isArray(data))throw Error()
+       if(!order)status.textContent=data.length+' active reservations'
+       for(const row of data){
+         const code='LAB-'+row.id.replaceAll('-','').slice(0,12).toUpperCase()
+         const box=Activity.make('div','','kpanel')
+         box.append(Activity.make('p',code+' · '+row.sku+' · '+row.qty+' units · ₱'+row.total))
+         if(row.reported)box.append(Activity.button('Verify simulated payment',()=>payments('verify',row)))
+         else box.append(Activity.make('p','Waiting for payment report'))
+         box.append(Activity.button('Cancel test order',()=>payments('reject',row)))
+         queue.append(box)
+       }
+     }catch{status.textContent='Check stock and refresh orders. The reservation may have expired.'}
+     finally{working=false}
+   }
+   panel.append(Activity.make('h2','Simulated payments'),Activity.button('Refresh test orders',()=>payments()),status,queue)
    bar.after(panel)
    sync(false)
  }

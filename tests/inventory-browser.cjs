@@ -20,6 +20,7 @@ try{
   if(action==='publish')image=key
   if(action==='checkout'&&qty>stock)return Response.json({error:'unavailable'})
   if(action==='checkout'){stock-=qty;state='held'}
+  if(action==='report')state='submitted'
   if(action==='cancel'){stock+=2;state='cancelled'}
   return Response.json({items:items(),available:stock,state,code:rid,quantity:2,total:60,expires:new Date(Date.now()+45000),image})
  })
@@ -127,6 +128,9 @@ try{
  assert.equal(stock,1)
  await p.locator('#checkoutItemPreviewContent .kstock').filter({hasText:'1 available'}).waitFor()
  await shot('hold')
+ await p.click('#reportTest')
+ await p.getByText(/Payment reported/).waitFor()
+ assert(await p.isHidden('#reportTest'))
  await p.click('#releaseTest')
  await p.getByText('cancelled · 3 available',{exact:true}).waitFor()
  assert.equal(stock,3)
