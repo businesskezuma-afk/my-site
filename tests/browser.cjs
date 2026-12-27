@@ -63,6 +63,8 @@ console.log('load',errors)
 assert.equal(await p.evaluate(()=>localStorage.getItem('custom_current_user')),null)
 for(const [name,width,height] of [['desktop',1440,900],['mobile',390,844]]){
 await p.setViewportSize({width,height})
+assert.equal(await p.locator('#minPHP,#maxPHP,#availableOnly,[aria-label="Price and stock filters"]').count(),0)
+assert.equal(await p.locator('#sortSelect,#searchInput').count(),2)
 await p.click('#authNavBtn')
 await p.click('#forgotPasswordLinkRow a')
 assert(await p.locator('#authPassword').isHidden())

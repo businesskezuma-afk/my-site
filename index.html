@@ -579,11 +579,6 @@
   </div>
 
   <div id="message" class="message"></div>
-  <section class="kbar" aria-label="Price and stock filters" oninput="applyFilters()">
-<label>Min ₱ <input id="minPHP" type="number" min="0" placeholder="0"></label>
-<label>Max ₱ <input id="maxPHP" type="number" min="0" placeholder="Any"></label>
-<label><input id="availableOnly" type="checkbox"> In stock only</label>
-<button type="button" onclick="Stock.reset()">Reset filters</button></section>
 <div id="accountGrid" class="account-grid"></div>
   <div id="paginationContainer" class="pagination-container" style="display:none;"></div>
 
@@ -1901,7 +1896,6 @@
       const game = normalizeGame(acc.game);
       const lType = String(acc.listing_type || "Account").trim();
 
-      if(!Stock.matches(acc))return false;
       if(currentCategory !== "all" && game !== currentCategory) return false;
       if(currentTypeFilter !== "all" && lType.toLowerCase() !== currentTypeFilter.toLowerCase()) return false;
       if(query !== "" && !matchesSmartSearch(acc, query)) return false;

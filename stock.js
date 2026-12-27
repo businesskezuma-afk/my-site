@@ -36,14 +36,6 @@ const Stock=(()=>{
    }
  }
  function step(n){const u=el('units');u.value=Math.max(1,Math.min(+u.max,(+u.value||1)+n));update()}
- function matches(a){
-   return (!el('availableOnly').checked||can(a))&&(!el('minPHP').value||Number(a.price)>=+el('minPHP').value)&&(!el('maxPHP').value||Number(a.price)<=+el('maxPHP').value)
- }
- function reset(){
-   for(const id of ['minPHP','maxPHP','searchInput'])el(id).value=''
-   el('availableOnly').checked=false;el('sortSelect').value=currentSort='default'
-   currentSearch='';currentCategory=currentTypeFilter='all';applyFilters()
- }
  async function copy(btn,code){
    try{await navigator.clipboard.writeText(code);btn.textContent='Copied'}catch{btn.textContent='Select code to copy'}
  }
@@ -52,5 +44,5 @@ const Stock=(()=>{
    const button=document.createElement('button')
    button.className='kbtn';button.textContent='Copy order code';button.onclick=()=>copy(button,o.order_id);card.append(button)
  }
- return {can,badge,step,reset,open,update,item,refresh,matches,copy,history,lock:v=>{busy=v}}
+ return {can,badge,step,open,update,item,refresh,copy,history,lock:v=>{busy=v}}
 })()
