@@ -5,8 +5,10 @@ const SandboxStore=(()=>{
  let pending,revision=0
  async function call(action,fields={}){
    if(!enabled)throw Error('Preview unavailable')
+   const headers={'Content-Type':'application/json','X-Inventory-Preview':'1'}
+   if(action==='upload')headers.Authorization='Bearer '+(await staff.auth.getSession()).data.session?.access_token
    const r=await fetch('/api/inventory',{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(25000),
-    headers:{'Content-Type':'application/json','X-Inventory-Preview':'1'},body:JSON.stringify({action,...fields})})
+    headers,body:JSON.stringify({action,...fields})})
    const data=await r.json()
    if(!r.ok)throw Error(data.error||'Sandbox unavailable')
    return data
@@ -69,41 +71,30 @@ const SandboxStore=(()=>{
      reader.onerror=reject
      reader.readAsDataURL(blob)
    })
-   const pass=$('labPass').value.trim()
-   $('labPass').value=''
-   return (await call('upload',{pass,image})).image
+   return (await call('upload',{image})).image
  }
- function admin(){
-   const file=$('itemImageFile'),group=file.closest('.form-group')
-   const panel=Activity.make('section','','kpanel')
-   panel.id='labImage'
-   const form=document.createElement('form'),code=document.createElement('input')
-   code.type='password';code.id='labPass';code.required=true;code.autocomplete='off'
-   code.placeholder='Temporary upload code';code.setAttribute('aria-label',code.placeholder)
-   const save=Activity.make('button','Upload test image','btn primary'),info=Activity.make('p','')
-   const img=document.createElement('img');img.hidden=true;img.alt='Published sandbox image'
-   info.setAttribute('role','status')
-   file.required=true
-   $('detachImage').parentNode.remove()
-   form.append(group,code,save,info,img)
-   panel.append(Activity.make('h2','Test product image'),Activity.make('p','LAB-ITEM · Public sandbox only. Use a non-sensitive image. Transparent areas get a dark background. No other admin permissions.'),form)
-   const box=document.querySelector('#loginOverlay .login-box')
-   box.replaceChildren(panel)
-   box.style.cssText='width:min(94vw,500px);max-height:92dvh;overflow:auto;padding:16px'
-   form.onsubmit=async e=>{
-     e.preventDefault()
-     if(save.disabled)return
-     save.disabled=true;info.textContent='Preparing WebP…'
-     try{
-       const url=await StoreControls.upload(file.files[0])
-       img.src=url
-       await img.decode()
-       img.hidden=false
-       info.textContent='Saved to sandbox. Reload the storefront to see the image.'
-       file.value=''
-     }catch(err){info.textContent=err.message||'Upload unavailable'}
-     finally{save.disabled=false}
+ let staff
+ function admin(create){
+   staff=create('https://hbldnqkdsigpidachkps.supabase.co',window.labPublicKey,{auth:{
+     storage:sessionStorage,storageKey:'inventory-lab-staff',detectSessionInUrl:false
+   }})
+   document.querySelector('#loginOverlay p').textContent='Inventory sandbox · Test staff only'
+   const area=$('adminContent')
+   for(const child of area.children){
+     if(!child.contains($('addForm'))&&!child.contains($('inventoryTableBody')))child.style.setProperty('display','none','important')
    }
+   $('inventory').style.display='none'
+   $('itemType').value='Account'
+   $('itemType').disabled=true
+   const bar=Activity.make('div','Inventory sandbox · Test listings only · ','kpanel')
+   bar.append(Activity.button('Sign out',logout))
+   area.prepend(bar)
+   return staff
  }
- return {enabled,refresh,checkout,admin,upload,init}
+ async function manage(op,entry={},original=null){
+   const {data,error}=await staff.rpc('kez_lab_staff',{op,entry,original})
+   if(error)throw Error('Sandbox staff request denied or invalid listing.')
+   return data
+ }
+ return {enabled,refresh,checkout,admin,upload,init,manage}
 })()

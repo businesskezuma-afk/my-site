@@ -6,6 +6,6 @@ module.exports = function config(req,res){
     url!=='https://ytrtivbepvpjbgdtuqrt.supabase.co' && /^sb_publishable_[\w-]+$/.test(key)
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Type','application/javascript; charset=utf-8')
-  const isolated=!!require('../lib/inventory').config(process.env)
-  res.end('window.kezSandbox='+JSON.stringify(!isolated&&valid?{url,key}:null)+(isolated?';window.inventoryPreview=true':''))
+  const isolated=require('../lib/inventory').config(process.env)
+  res.end('window.kezSandbox='+JSON.stringify(!isolated&&valid?{url,key}:null)+(isolated?';window.inventoryPreview=true;window.labPublicKey='+JSON.stringify(isolated.apikey):''))
 }

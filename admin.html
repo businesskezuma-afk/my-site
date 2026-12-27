@@ -379,7 +379,8 @@
   const { createClient } = supabase;
   const supabaseUrl = 'https://ytrtivbepvpjbgdtuqrt.supabase.co';
   const supabaseKey = 'sb_publishable_qWOJctjWQouOqSzjek73pw_FYz7MbyS';
-  const supabaseClient = marketplaceClient(createClient, supabaseUrl, supabaseKey, true);
+  const lab=SandboxStore.enabled
+  const supabaseClient = lab ? SandboxStore.admin(createClient) : marketplaceClient(createClient, supabaseUrl, supabaseKey, true);
 
   let allOrdersData = [];
   async function refreshMail(retry_id=null){
@@ -406,12 +407,12 @@
   }
 
   async function checkSession() {
-    const allowed = await verifiedAdmin(supabaseClient);
+    const allowed = lab ? await SandboxStore.manage('list').then(Array.isArray,()=>false) : await verifiedAdmin(supabaseClient);
     document.getElementById('loginOverlay').style.display = allowed ? 'none' : 'flex';
     document.getElementById('adminContent').style.display = allowed ? 'block' : 'none';
     if (allowed && !document.getElementById('overview').dataset.ready) {
       document.getElementById('overview').dataset.ready='yes';
-      Operations.init();loadAdminData();
+      if(lab)await loadInventoryAdmin();else {Operations.init();loadAdminData();}
       const {data}=await supabaseClient.auth.getUser();
       document.getElementById('staffEmail').textContent=data.user?.email||'';
     } else if(!allowed && document.getElementById('overview').dataset.ready) location.reload();
@@ -449,7 +450,7 @@
     location.reload();
   }
 
-  if(SandboxStore.enabled)SandboxStore.admin();else checkSession();
+  checkSession();
 
   async function updateShopStatus(value){
     const {error}=await supabaseClient.from('settings').upsert({key:'shop_status',value},{onConflict:'key'});
@@ -656,8 +657,8 @@
   async function loadInventoryAdmin() {
     const tbody = document.getElementById('inventoryTableBody');
     try {
-      const { data, error } = await supabaseClient.from('accounts').select('*').order('id', { ascending: false });
-      if(data)await Inventory.load(data);
+      const { data, error } = lab ? {data:await SandboxStore.manage('list')} : await supabaseClient.from('accounts').select('*').order('id', { ascending: false });
+      if(data&&!lab)await Inventory.load(data);
       if(error) throw error;
 
       if(!data || data.length === 0) {
@@ -690,6 +691,11 @@
         `;
       }).join('');
       tbody.querySelectorAll('.edit-listing').forEach((button, index) => {
+        if(lab&&data[index].image_url){
+          const photo=document.createElement('img')
+          photo.src=data[index].image_url;photo.width=90;photo.alt='Sandbox product'
+          button.closest('tr').cells[0].append(photo)
+        }
         button.closest('tr').dataset.title=data[index].account||'';
         button.addEventListener('click', () => editItem(data[index]));
       });
@@ -778,7 +784,9 @@
       if (description.trim()) newItem.product_description = description;
       else if (editOriginalId && descriptionField.defaultValue) newItem.product_description = null;
 
-      if(Inventory.isItem()){
+      if(lab){
+        await SandboxStore.manage(editOriginalId?'edit':'add',newItem,editOriginalId||null)
+      }else if(Inventory.isItem()){
         await Inventory.save(newItem,editOriginalId)
         alert('Item and inventory saved.')
       } else if(editOriginalId) {
@@ -883,7 +891,7 @@
   async function toggleStatus(id, currentStatus) {
     const newStatus = currentStatus === 'Available' ? 'Sold' : 'Available';
     try {
-      const { error } = await supabaseClient.from('accounts').update({ status: newStatus }).eq('id', id);
+      const { error } = lab ? await SandboxStore.manage('status',{status:newStatus},id) : await supabaseClient.from('accounts').update({ status: newStatus }).eq('id', id);
       if(error) throw error;
       loadInventoryAdmin();
     } catch(err) {
@@ -894,7 +902,7 @@
   async function toggleHideItem(id, currentStatus) {
     const newStatus = currentStatus === 'Hidden' ? 'Available' : 'Hidden';
     try {
-      const { error } = await supabaseClient.from('accounts').update({ status: newStatus }).eq('id', id);
+      const { error } = lab ? await SandboxStore.manage('status',{status:newStatus},id) : await supabaseClient.from('accounts').update({ status: newStatus }).eq('id', id);
       if(error) throw error;
       loadInventoryAdmin();
     } catch(err) {
@@ -905,7 +913,7 @@
   async function deleteItem(id) {
     if(confirm('Are you sure you want to delete this listing?')) {
       try {
-        const { error } = await supabaseClient.from('accounts').delete().eq('id', id);
+        const { error } = lab ? await SandboxStore.manage('remove',{},id) : await supabaseClient.from('accounts').delete().eq('id', id);
         if(error) throw error;
         loadInventoryAdmin();
       } catch(err) {
@@ -918,7 +926,7 @@
     return String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
   }
 
-  if(!SandboxStore.enabled)setInterval(checkSession,30000);
+  setInterval(checkSession,30000);
 </script>
 
 </body>

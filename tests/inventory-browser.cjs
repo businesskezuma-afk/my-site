@@ -6,13 +6,14 @@ const browser=await chromium.launch({channel:'msedge'})
 try{
  const p=await browser.newPage({serviceWorkers:'block'})
  p.setDefaultTimeout(5000)
- const errors=[]
+ const errors=[];p.on('pageerror',e=>console.log(e.message));p.on('dialog',d=>console.log(d.message()))
  p.on('pageerror',e=>errors.push(e.message))
  p.on('dialog',async d=>{errors.push(d.message());await d.dismiss()})
  await p.routeWebSocket(/.*/,s=>s.close())
- let stock=5,state=null,key=randomUUID(),image=null,session='',uploaded=false
+ let rows=[];let stock=5,state=null,key=randomUUID(),image=null,session='',uploaded=false
  const api=handler({VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feature/marketplace-inventory-ui-upgrade',INVENTORY_LAB_ACCESS:'sb_publishable_test:'+randomUUID()},async(url,opt)=>{
   if(url.includes('/storage/')){assert.equal(opt.body.toString('ascii',8,16),'WEBPVP8 ');uploaded=true;return Response.json({})}
+  if(url.endsWith('kez_lab_staff')){assert(opt.headers.authorization.startsWith('Bearer '));return Response.json({key})}
   const {action,qty,rid}=JSON.parse(opt.body)
   if(action==='prepare')return Response.json({key})
   if(action==='publish')image=key
@@ -24,8 +25,20 @@ try{
   const req=r.request(),u=new URL(req.url())
   if(u.hostname==='cdn.jsdelivr.net')return r.fulfill({path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',contentType:'application/javascript'})
   if(u.hostname==='hbldnqkdsigpidachkps.supabase.co'&&u.pathname.endsWith(key+'.webp'))return r.fulfill({path:'kezuma.webp'})
+  if(u.hostname==='hbldnqkdsigpidachkps.supabase.co'){
+    const user={id:key,email:'test@example.com',email_confirmed_at:new Date().toISOString()}
+    if(u.pathname==='/auth/v1/token')return r.fulfill({json:{access_token:randomUUID(),refresh_token:randomUUID(),expires_in:3600,token_type:'bearer',user}})
+    if(u.pathname==='/auth/v1/user')return r.fulfill({json:user})
+    if(u.pathname==='/rest/v1/rpc/kez_lab_staff'){
+      const {entry,op}=req.postDataJSON()
+      if(!req.headers().authorization?.startsWith('Bearer ')||req.headers().authorization.includes('sb_publishable'))return r.fulfill({status:403,json:{message:'Denied'}})
+      if(op==='add'||op==='edit')rows=[entry]
+      if(op==='status')rows[0].status=entry.status
+      return r.fulfill({json:op==='list'?rows:true})
+    }
+  }
   if(u.hostname!=='test.invalid'){if(u.hostname.endsWith('supabase.co'))errors.push(u.hostname);return r.abort()}
-  if(u.pathname==='/api/browser-config')return r.fulfill({contentType:'application/javascript',body:'window.kezSandbox=null;window.inventoryPreview=true'})
+  if(u.pathname==='/api/browser-config')return r.fulfill({contentType:'application/javascript',body:'window.kezSandbox=null;window.inventoryPreview=true;window.labPublicKey="sb_publishable_test"'})
   if(u.pathname==='/api/inventory'){
    const body=req.postDataJSON()
    assert(!body.name&&!body.contact&&!body.payment)
@@ -47,12 +60,24 @@ try{
  }
  await p.goto('https://test.invalid/admin.html')
  assert(await p.locator('#adminContent').isHidden())
+ await p.fill('#adminEmail','test@example.com')
+ await p.fill('#adminPassword',randomUUID())
+ await p.click('#loginBtn')
+ await p.fill('#itemId','LAB-TEST')
+ await p.fill('#itemPrice','60')
+ await p.fill('#itemAccount','Sandbox demo')
  await p.setInputFiles('#itemImageFile','kezuma.webp')
- await p.fill('#labPass',randomUUID())
- await p.click('#labImage button')
- await p.getByText(/Saved to sandbox/).waitFor().catch(async err=>{console.log(await p.innerText('#labImage'),errors);throw err})
+ await p.click('#publishBtn')
+ await p.locator('#inventoryTableBody img').waitFor()
  assert(uploaded)
- await shot('upload')
+ await p.click('.edit-listing')
+ await p.fill('#itemPrice','75')
+ await p.click('#publishBtn')
+ await p.getByText('₱75',{exact:true}).waitFor()
+ await p.getByRole('button',{name:'Hide',exact:true}).click()
+ await p.getByText('Hidden',{exact:true}).waitFor()
+ await p.locator('#inventoryTableBody').scrollIntoViewIfNeeded()
+ await shot('staff')
  await p.goto('https://test.invalid/index.html')
  await p.getByText('5 in stock').first().waitFor()
  await p.locator('#accountGrid .buy-btn').first().click()
