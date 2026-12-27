@@ -98,8 +98,9 @@ const SandboxStore=(()=>{
    let expected=null,busy=false
    const save=Activity.button('Save stock',()=>sync(true))
    const reload=Activity.button('Refresh stock',()=>sync(false))
-   async function sync(write){
+   async function sync(write,preserve=false){
      if(busy||write&&(!input.reportValidity()||expected===null))return
+     const draft=preserve&&expected!==null&&input.value!==String(expected)
      busy=true
      picker.disabled=input.disabled=save.disabled=reload.disabled=true
      note.textContent=write?'Saving…':'Refreshing…'
@@ -108,10 +109,9 @@ const SandboxStore=(()=>{
        if(error||!data)throw Error()
        if(!picker.options.length)for(const i of data.items)picker.add(new Option(i.title+' · '+i.id,i.id))
        const row=data.items.find(i=>i.id===picker.value)
-       expected=row.units
-       input.value=String(expected)
+       if(!draft){expected=row.units;input.value=String(expected)}
        summary.textContent=row.units+' total · '+row.reserved+' reserved · '+row.available+' available'
-       note.textContent=data.problem||(write?'Stock saved.':'Stock refreshed.')
+       note.textContent=data.problem||(draft?'Stock refreshed. Unsaved edit retained.':write?'Stock saved.':'Stock refreshed.')
      }catch{
        expected=null
        summary.textContent='Stock unavailable'
@@ -128,7 +128,7 @@ const SandboxStore=(()=>{
    status.setAttribute('role','status')
    let working=false
    async function payments(action='queue',order){
-     if(working)return
+     if(working||busy)return
      working=true
      queue.replaceChildren()
      status.textContent='Checking reservations…'
@@ -137,8 +137,8 @@ const SandboxStore=(()=>{
          const result=await staff.rpc('kez_lab_catalog',{action,sku_id:order.sku,rid_in:order.id})
          if(result.error)throw Error()
          status.textContent='Simulation · '+result.data+' · '+order.sku+' · '+order.qty+' units'
-         await sync(false)
        }
+       await sync(false,true)
        const {data,error}=await staff.rpc('kez_lab_catalog',{action:'queue'})
        if(error||!Array.isArray(data))throw Error()
        if(!order)status.textContent=data.length+' active reservations'
