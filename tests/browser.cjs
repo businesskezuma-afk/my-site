@@ -16,6 +16,7 @@ function deliver(type){
 let stock=25,staff=false,unread=1,profile={}
 const calls=[],errors=[]
 const staffActions=[],reviewsSent=[]
+let failStaffRefresh=false
 let elevated=false,enrolled=false
 let settings={revision:1,notice:'Test storefront',contact:'sample.store',gcash:false,bank:true,warning:4,minutes:20}
 p.on('pageerror',e=>errors.push(e.message))
@@ -32,10 +33,13 @@ if(u.pathname==='/api/support'){
  const {op,thread}=payload
  if(payload.staff && ['reply','human','archive'].includes(op)){
    staffActions.push(payload)
-   if(op==='reply'&&staffActions.filter(x=>x.op==='reply').length===1)
+   if(op==='reply'&&staffActions.filter(x=>x.op==='reply').length===1){
+     failStaffRefresh=true
      return r.fulfill({status:503,json:{message:'Simulated failure'}})
+   }
    return r.fulfill({json:{}})
  }
+ if(payload.staff&&op==='list'&&failStaffRefresh)return r.abort()
  if(op==='review')reviewsSent.push(payload)
  if(op==='history'&&r.request().headers().referer?.includes('vouch.html'))return r.fulfill({json:[{order_id:'ORD-TEST1024',status:'Completed',game:'Blox Fruits',price:30,item_id:'ITEM-TEST'}]})
  if(op==='list')return r.fulfill({json:['human','archived'].map(mode=>({id:mode+'12345678',mode,waiting:mode==='human',updated_at:'2026-12-26'}))})
@@ -345,12 +349,15 @@ await p.click('#askHuman')
 await p.fill('#adminReplyInput','Synthetic reply')
 await p.click('#supportSend')
 await p.locator('#supportRetry').waitFor()
+await p.locator('#chatInputArea').waitFor({state:'hidden'})
+failStaffRefresh=false
 await p.click('#supportRetry')
 await p.waitForFunction(()=>document.getElementById('adminReplyInput').value==='')
 assert.deepEqual(staffActions.map(a=>a.op),['human','reply','reply'])
 assert.equal(staffActions[1].thread,'human12345678')
 assert(staffActions[1].request)
 assert.equal(staffActions[1].request,staffActions[2].request)
+assert.deepEqual(staffActions[1],staffActions[2])
 await p.click('#archiveChat')
 await p.waitForFunction(()=>!document.getElementById('archiveChat').disabled)
 assert.equal(staffActions.at(-1).op,'archive')

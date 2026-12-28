@@ -128,19 +128,29 @@ function Inbox() {
     setActive(id)
   }
 
-  async function send(op){
-    if(sending.current||!writable)return
+  async function send(op,retry=false){
+    if(sending.current||(!writable&&!retry))return
     const text=op==='reply'?draft.trim():undefined
     if(text==='')return
     const last=pending.current
-    if(last && last.op!==op)return
-    if(!last || last.text!==text || last.thread!==active)
-      pending.current={op,staff:true,thread:active,text,request:crypto.randomUUID()}
+    if(retry && !last)return
+    if(last && (last.op!==op||last.thread!==active||last.text!==text))return
+    const action=last||{op,staff:true,thread:active,text,request:crypto.randomUUID()}
+    pending.current=action
     sending.current=true
     setBusy(true)
     setSendError('')
     try {
-      await window.staffChat.call(pending.current)
+      // A failed refresh clears the snapshot. Revalidate before replaying the exact action.
+      if(retry&&!writable){
+        const current=await window.staffChat.call({op:'read',staff:true,thread:action.thread})
+        if(pending.current!==action)return
+        if(current.thread!==action.thread||!['ai','human'].includes(current.mode))
+          throw Error('Conversation unavailable.')
+        setSnapshot(current)
+        setReadError('')
+      }
+      await window.staffChat.call(action)
       if(text)setDraft('')
       if(op==='archive')setSnapshot(null)
       pending.current=null
@@ -169,7 +179,7 @@ function Inbox() {
       <div className="support-status">
         <span id="supportNotice" role="status">{busy?'Sending…':readError||sendError}</span>
         <button id="supportRetry" hidden={busy||(!readError&&!sendError)}
-          onClick={()=>readError||!pending.current?refresh.current():send(pending.current.op)}>Retry</button>
+          onClick={()=>pending.current?send(pending.current.op,true):refresh.current()}>Retry</button>
       </div>
       <div id="staffActions" className="support-tools" hidden={!writable}>
         <button id="askHuman" disabled={busy||!!sendError} onClick={()=>send('human')}>Take over</button>
