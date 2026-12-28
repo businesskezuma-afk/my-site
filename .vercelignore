@@ -1,4 +1,5 @@
-tests/
+tests/*
+!tests/support.test.js
 supabase/
 SUPPORT.md
 AGENTS.md

@@ -1,0 +1,3 @@
+{
+  "buildCommand": "node lib/preview-authorization.cjs"
+}
