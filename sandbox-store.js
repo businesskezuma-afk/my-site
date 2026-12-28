@@ -146,7 +146,9 @@ const SandboxStore=(()=>{
      try{
        if(order){
          const result=await staff.rpc('kez_lab_catalog',{action,sku_id:order.sku,rid_in:order.id})
-         status.textContent=result.error?await explainConflict(order,action):'Simulation · '+result.data+' · '+order.sku+' · '+order.qty+' units'
+         if(result.error)status.textContent=await explainConflict(order,action)
+         else if(result.data==='already_verified')status.textContent='Already verified · '+orderCode(order.id)+' · No additional stock deducted.'
+         else status.textContent='Simulation · '+result.data+' · '+order.sku+' · '+order.qty+' units'
        }
        await sync(false,true)
        const {data,error}=await staff.rpc('kez_lab_catalog',{action:'queue'})

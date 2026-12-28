@@ -41,7 +41,8 @@ try{
     }
     if(u.pathname==='/rest/v1/rpc/kez_lab_catalog'){
       if(req.postDataJSON().action==='reject'){held=0;return r.fulfill({status:400,json:{message:'Inactive'}})}
-      if(req.postDataJSON().action==='queue')return r.fulfill({json:held?[{id:key,sku:'LAB-ITEM',qty:held,total:30*held,reported:false}]:[]})
+      if(req.postDataJSON().action==='verify'){held=0;return r.fulfill({json:'already_verified'})}
+      if(req.postDataJSON().action==='queue')return r.fulfill({json:held?[{id:key,sku:'LAB-ITEM',qty:held,total:30*held,reported:conflict==='duplicate'}]:[]})
       const {qty:desired,expected,sku_id}=req.postDataJSON()
       if(desired!==undefined){
         if(sku_id==='LAB-GEM'){assert.equal(expected,gem);gem=desired}
@@ -110,6 +111,13 @@ try{
  await p.getByText('5 total · 2 reserved · 3 available').waitFor()
  assert.equal(await units.inputValue(),'9')
  await shot('payment')
+ conflict='duplicate'
+ await p.getByText('Refresh test orders').click()
+ await p.getByText('Verify simulated payment',{exact:true}).click()
+ const duplicate=p.getByText('Already verified · LAB-'+key.replaceAll('-','').slice(0,12).toUpperCase()+' · No additional stock deducted.',{exact:true})
+ await duplicate.waitFor()
+ await duplicate.scrollIntoViewIfNeeded()
+ await shot('already-verified')
  for(const [state,message] of [['verified','cannot be cancelled. Payment is already verified.'],['cancelled','was already cancelled.'],['expired','has expired.'],['active','Could not confirm']]){
    conflict=state
    held=2

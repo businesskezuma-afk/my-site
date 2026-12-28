@@ -3,6 +3,7 @@
 \ir ../supabase/sandbox/catalog.sql
 \ir ../supabase/sandbox/payment.sql
 \ir ../supabase/sandbox/payment-status.sql
+\ir ../supabase/sandbox/payment-repeat.sql
 do $$
 declare k uuid:=gen_random_uuid();t uuid;u uuid:=gen_random_uuid();r jsonb;
 begin
@@ -19,8 +20,8 @@ begin
  assert public.kez_lab_payment_status(k,'LAB-KEY') is null;
  begin perform public.kez_lab_catalog('verify',null,'LAB-GEM',k);raise exception 'premature';exception when others then assert sqlerrm='No report';end;
  assert public.kez_lab_catalog('report',t,'LAB-GEM',k)->>'state'='submitted';
- perform public.kez_lab_catalog('verify',null,'LAB-GEM',k);
- perform public.kez_lab_catalog('verify',null,'LAB-GEM',k);
+ assert public.kez_lab_catalog('verify',null,'LAB-GEM',k)='"verified"'::jsonb;
+ assert public.kez_lab_catalog('verify',null,'LAB-GEM',k)='"already_verified"'::jsonb;
  begin perform public.kez_lab_catalog('reject',null,'LAB-GEM',k);raise exception 'unexpected cancellation';exception when others then assert sqlerrm='Inactive';end;
  assert public.kez_lab_payment_status(k,'LAB-GEM')='verified';
  assert public.kez_lab_catalog('cancel',t,'LAB-GEM',k)->>'state'='verified';
