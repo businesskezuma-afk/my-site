@@ -47,6 +47,11 @@ function Inbox() {
   const [subscription,setSubscription]=useState('connecting')
   const [events,setEvents]=useState(0)
   const [updates,setUpdates]=useState(0)
+  const network=window.staffChat.network
+  const [link,setLink]=useState('Online')
+  const [polls,setPolls]=useState(0)
+  const [failures,setFailures]=useState(0)
+  const [source,setSource]=useState('none')
   const [threads,setThreads]=useState(null)
   const [active,setActive]=useState(null)
   const [snapshot,setSnapshot]=useState(null)
@@ -64,7 +69,7 @@ function Inbox() {
     let disposed=false,reading=false,dirty=false,queuedEvent=false,lastSeq
     async function load(broadcast=false){
       if(disposed)return
-      if(reading){dirty=true;queuedEvent ||= broadcast;return}
+      if(reading){dirty=true;if(broadcast===true||!queuedEvent)queuedEvent=broadcast;return}
       reading=true
       try {
         const list=await window.staffChat.call({op:'list',staff:true})
@@ -81,12 +86,14 @@ function Inbox() {
           if(disposed)return
           if(data.thread!==active)throw Error('Conversation unavailable.')
           const latest=data.posts.at(-1)
-          if(probe && broadcast && latest?.actor==='customer' && latest.seq!==lastSeq)setUpdates(n=>n+1)
+          if(probe && broadcast===true && latest?.actor==='customer' && latest.seq!==lastSeq)setUpdates(n=>n+1)
+          if(network && latest && latest.seq!==lastSeq)setSource(broadcast===true?'Realtime':broadcast==='poll'?'poll':'initial')
           lastSeq=latest?.seq
           setSnapshot(data)
         }
         setReadError('')
       } catch(error) {
+        if(!disposed&&network&&broadcast==='poll')setFailures(n=>n+1)
         if(!disposed){setReadError(error.message);setThreads([]);setSnapshot(null)}
       } finally {
         reading=false
@@ -96,18 +103,21 @@ function Inbox() {
     refresh.current=load
     load()
     return ()=>{disposed=true}
-  },[active,probe])
+  },[active,probe,network])
 
   useEffect(()=>{
     let timer
     const unsubscribe=window.staffChat.watch(()=>{
-      if(probe)setEvents(n=>n+1)
+      if(probe||network)setEvents(n=>n+1)
       clearTimeout(timer)
       timer=setTimeout(()=>refresh.current(true),350)
-    },probe?setSubscription:undefined)
-    const interval=probe?null:setInterval(()=>refresh.current(),12000)
+    },probe||network?setSubscription:undefined)
+    const interval=probe?null:setInterval(()=>{
+      if(network)setPolls(n=>n+1)
+      refresh.current('poll')
+    },12000)
     return ()=>{clearInterval(interval);clearTimeout(timer);unsubscribe()}
-  },[probe])
+  },[probe,network])
 
   function select(id){
     if(sending.current||active===id)return
@@ -147,6 +157,10 @@ function Inbox() {
   return <div className="main-layout">
     <Queue threads={threads} active={active} select={select} busy={busy}/>
     <div className="chat-pane">
+      {network&&<div>
+        <div role="status">{link} · {subscription} · sockets {network.attempts} · polls {polls} · failed {failures} · events {events} · last {source}</div>
+        {['Offline','HTTP only','Online'].map(mode=><button key={mode} type="button" onClick={()=>{network.change(mode);setLink(mode)}}>{mode}</button>)}
+      </div>}
       {probe&&<div role="status">Polling off · {subscription} · events {events} · customer updates {updates}</div>}
       <div className="chat-header-info" id="chatHeaderTitle">
         {snapshot?'Conversation '+active.slice(0,8)+' · '+snapshot.mode:'Select a conversation'}
