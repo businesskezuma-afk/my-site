@@ -9,9 +9,9 @@ window.staffChat = {
     ? supabaseClient.rpc('kez_lab_staff',{op:'list'}).then(({data,error})=>!error&&Array.isArray(data),()=>false)
     : verifiedAdmin(supabaseClient,'support_admin'),
   call:payload=>Support.call(payload),
-  watch(refresh){
+  watch(refresh,onStatus){
     const channel=supabaseClient.channel('support:staff')
-      .on('broadcast',{event:'refresh'},refresh).subscribe()
+      .on('broadcast',{event:'refresh'},refresh).subscribe(onStatus)
     return ()=>supabaseClient.removeChannel(channel)
   }
 }

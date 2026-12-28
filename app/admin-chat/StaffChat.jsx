@@ -43,6 +43,10 @@ function Queue({threads,active,select,busy}) {
 }
 
 function Inbox() {
+  const probe=window.labSupport===true && location.search==='?chatTest=realtime'
+  const [subscription,setSubscription]=useState('connecting')
+  const [events,setEvents]=useState(0)
+  const [updates,setUpdates]=useState(0)
   const [threads,setThreads]=useState(null)
   const [active,setActive]=useState(null)
   const [snapshot,setSnapshot]=useState(null)
@@ -57,10 +61,10 @@ function Inbox() {
   const writable=snapshot?.thread===active && snapshot?.mode!=='archived'
 
   useEffect(()=>{
-    let disposed=false,reading=false,dirty=false
-    async function load(){
+    let disposed=false,reading=false,dirty=false,queuedEvent=false,lastSeq
+    async function load(broadcast=false){
       if(disposed)return
-      if(reading){dirty=true;return}
+      if(reading){dirty=true;queuedEvent ||= broadcast;return}
       reading=true
       try {
         const list=await window.staffChat.call({op:'list',staff:true})
@@ -76,6 +80,9 @@ function Inbox() {
           const data=await window.staffChat.call({op:'read',staff:true,thread:active})
           if(disposed)return
           if(data.thread!==active)throw Error('Conversation unavailable.')
+          const latest=data.posts.at(-1)
+          if(probe && broadcast && latest?.actor==='customer' && latest.seq!==lastSeq)setUpdates(n=>n+1)
+          lastSeq=latest?.seq
           setSnapshot(data)
         }
         setReadError('')
@@ -83,23 +90,24 @@ function Inbox() {
         if(!disposed){setReadError(error.message);setThreads([]);setSnapshot(null)}
       } finally {
         reading=false
-        if(dirty){dirty=false;load()}
+        if(dirty){dirty=false;const event=queuedEvent;queuedEvent=false;load(event)}
       }
     }
     refresh.current=load
     load()
     return ()=>{disposed=true}
-  },[active])
+  },[active,probe])
 
   useEffect(()=>{
     let timer
     const unsubscribe=window.staffChat.watch(()=>{
+      if(probe)setEvents(n=>n+1)
       clearTimeout(timer)
-      timer=setTimeout(()=>refresh.current(),350)
-    })
-    const interval=setInterval(()=>refresh.current(),12000)
+      timer=setTimeout(()=>refresh.current(true),350)
+    },probe?setSubscription:undefined)
+    const interval=probe?null:setInterval(()=>refresh.current(),12000)
     return ()=>{clearInterval(interval);clearTimeout(timer);unsubscribe()}
-  },[])
+  },[probe])
 
   function select(id){
     if(sending.current||active===id)return
@@ -139,6 +147,7 @@ function Inbox() {
   return <div className="main-layout">
     <Queue threads={threads} active={active} select={select} busy={busy}/>
     <div className="chat-pane">
+      {probe&&<div role="status">Polling off · {subscription} · events {events} · customer updates {updates}</div>}
       <div className="chat-header-info" id="chatHeaderTitle">
         {snapshot?'Conversation '+active.slice(0,8)+' · '+snapshot.mode:'Select a conversation'}
       </div>
