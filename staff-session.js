@@ -2,7 +2,9 @@ const { createClient } = supabase;
 const supabaseUrl = 'https://ytrtivbepvpjbgdtuqrt.supabase.co';
 const supabaseKey = 'sb_publishable_qWOJctjWQouOqSzjek73pw_FYz7MbyS';
 // Only interrupt the opt-in lab chat. Auth and membership checks stay online.
-const staffOutage=window.labSupport===true && !liveStore && location.search==='?chatTest=reconnect'
+const staffRetry=window.labSupport===true && !liveStore && location.search==='?chatTest=retry'
+const staffOutage=staffRetry || (window.labSupport===true && !liveStore && location.search==='?chatTest=reconnect')
+let lostRequest,replyAttempts=0,replyStatus='Drop first reply confirmation'
 let staffLink='Online',staffSocket,staffAttempts=0
 const staffTransport=staffOutage ? class extends WebSocket {
   constructor(...args){
@@ -17,6 +19,8 @@ const supabaseClient = window.labSupport ? labSupportClient(true,staffTransport)
 
 window.staffChat = {
   network:staffOutage ? {
+    get retry(){return staffRetry ? 'Replies sent '+replyAttempts+' · '+replyStatus : null},
+    get mode(){return staffLink},
     get attempts(){return staffAttempts},
     change(mode){
       staffLink=mode
@@ -26,9 +30,22 @@ window.staffChat = {
   authorized:()=>window.labSupport
     ? supabaseClient.rpc('kez_lab_staff',{op:'list'}).then(({data,error})=>!error&&Array.isArray(data),()=>false)
     : verifiedAdmin(supabaseClient,'support_admin'),
-  call:payload=>staffOutage && staffLink==='Offline'
-    ? Promise.reject(Error('Simulated staff chat outage'))
-    : Support.call(payload),
+  async call(payload){
+    if(staffOutage && staffLink==='Offline')throw Error('Simulated staff chat outage')
+    if(!staffRetry || payload.op!=='reply')return Support.call(payload)
+    replyAttempts++
+    const result=await Support.call(payload)
+    // Discard the first successful response before the inbox can clear its pending reply.
+    if(!lostRequest){
+      lostRequest=payload.request
+      replyStatus='Confirmation lost'
+      staffLink='Offline'
+      staffSocket?.close()
+      throw Error('Connection interrupted. Please retry.')
+    }
+    replyStatus=payload.request===lostRequest?'Same request ID · confirmed':'Different request ID'
+    return result
+  },
   watch(refresh,onStatus){
     const channel=supabaseClient.channel('support:staff')
       .on('broadcast',{event:'refresh'},refresh).subscribe(onStatus)

@@ -158,7 +158,7 @@ function Inbox() {
     <Queue threads={threads} active={active} select={select} busy={busy}/>
     <div className="chat-pane">
       {network&&<div>
-        <div role="status">{link} · {subscription} · sockets {network.attempts} · polls {polls} · failed {failures} · events {events} · last {source}</div>
+        <div role="status">{network.retry ? network.mode+' · '+network.retry : <>{link} · {subscription} · sockets {network.attempts} · polls {polls} · failed {failures} · events {events} · last {source}</>}</div>
         {['Offline','HTTP only','Online'].map(mode=><button key={mode} type="button" onClick={()=>{network.change(mode);setLink(mode)}}>{mode}</button>)}
       </div>}
       {probe&&<div role="status">Polling off · {subscription} · events {events} · customer updates {updates}</div>}
