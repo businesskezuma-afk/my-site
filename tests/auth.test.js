@@ -32,7 +32,7 @@ test('verified staff claims are scoped and fail closed',async()=>{
   assert.equal(await verifiedAdmin({}),false)
 })
 test('customer login never queries legacy credentials or persists a user row',()=>{
-  const html=fs.readFileSync('index.html','utf8')
+  const html=fs.readFileSync('store-runtime.js','utf8')
   assert.doesNotMatch(html,/from\(['"]users|setItem\(['"]custom_current_user/)
   assert.ok(html.includes("data.redirectType==='recovery'"))
   assert.ok(html.includes('currentUser.id!==recoveryId'))

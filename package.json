@@ -1,1 +1,21 @@
-{"name":"kezrblx-marketplace","private":true,"scripts":{"test":"node --test tests/*.test.js"},"engines":{"node":"24.x"},"dependencies":{"svix":"2.11.2"},"devDependencies":{"@supabase/supabase-js":"2.121.0","playwright":"1.66.1"}}
+{
+  "name": "kezrblx-marketplace",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "node lib/preview-authorization.cjs --local"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "svix": "2.11.2"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.121.0",
+    "playwright": "1.66.1"
+  }
+}

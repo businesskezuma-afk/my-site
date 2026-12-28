@@ -77,11 +77,12 @@ if(u.pathname==='/rest/v1/rpc/kez_stock_admin')return r.fulfill({json:[{product:
 if(u.pathname==='/rest/v1/rpc/kez_store_metrics')return r.fulfill({json:{products:1,available:1,units:25,low:0,sold_out:0,orders:16,pending:4,completed:10,cancelled:2,revenue:720,customers:11,support:1,trend:[2,3,4,1,6].map((orders,i)=>({orders,sales:[60,120,180,0,360][i],day:'2026-12-'+(22+i)}))}})
 if(['/rest/v1/vouches','/rest/v1/rpc/kez_reviews'].includes(u.pathname))return r.fulfill({json:[5,2,4].map((rating,i)=>({id:i,date_added:'2026-12-26',customer_name:['A***','J***','M***'][i],rating,verified:i!==2,status:i?'Approved':'Pending',feedback:['Clear instructions and quick delivery.','Matagal ang hintay.','<img src=x>'][i],game:'Blox Fruits',staff_response:i===1?'Sorry for the wait. Please contact our support team.':''}))})
 if(u.pathname.startsWith('/rest/'))return r.fulfill({json:[]})
-const path='.'+(u.pathname==='/'?'/index.html':u.pathname)
+const path='./out'+(u.pathname==='/'?'/index.html':u.pathname)
 return fs.existsSync(path)?r.fulfill({path}):r.abort()
 })
 await p.addInitScript(()=>location.hostname==='test.invalid' && localStorage.setItem('custom_current_user','{"id":1}'))
 await p.goto('https://test.invalid/')
+await p.waitForFunction(()=>typeof window.handleSearchInput==='function')
 console.log('load',errors)
 assert.equal(await p.evaluate(()=>localStorage.getItem('custom_current_user')),null)
 for(const [name,width,height] of [['desktop',1440,900],['mobile',390,844]]){

@@ -60,4 +60,10 @@ Local inbox passed signup and invitation acceptance, password creation, link scr
 
 Branch `feature/security-inventory-integration` combines security 764d3e6 with inventory 49576b0. The stock migration keeps its version. The identical staff MFA SQL moves to 20261230000001 to avoid a duplicate version. Reconcile migration records before any future rollout.
 
+### Next.js storefront migration
+
+The homepage now builds from the Next.js App Router in app/. Node 24, npm ci and npm run build generate out/index.html and the React assets. Vercel runs the existing authorization gate before static export and packages api/ separately. Keep the existing branch-only sandbox configuration. Do not serve the repository root.
+
+Run npm test and the isolated tests/inventory-browser.cjs and tests/browser.cjs suites after building (set EDGE=1 for Edge). The storefront still loads the existing client logic through app/Runtime.jsx. The dialog markup in app/dialogs.html is trusted source only. Migrate dialogs, catalog state and data fetching incrementally, then review the remaining standalone admin, staff chat, reviews and vouch pages. Preserve all existing URLs during the transition. No database changes are part of this migration.
+
 Use only the isolated Auth sandbox. Apply sandbox/staff-mfa.sql once after the inventory lab migrations. Inventory access requires a temporary inventory_lab.staff membership plus a verified TOTP session. Never grant marketplace admin roles for a lab test. Use the branch-only INVENTORY_LAB_ACCESS setting and do not share credentials. The original inventory admin Preview cannot complete MFA. Use this new Preview for staff tests. Run tests/integration-mfa.sql on a fresh disposable PostgreSQL cluster only. The lab uses simulated payments and 45-second holds. It does not apply the full marketplace migrations to the shared database.

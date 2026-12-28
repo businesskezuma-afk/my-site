@@ -69,7 +69,7 @@ try{
    })
   }
   if(u.pathname.startsWith('/api/'))errors.push(u.pathname)
-  const path='.'+u.pathname
+  const path='./out'+u.pathname
   return fs.existsSync(path)?r.fulfill({path}):r.abort()
  })
  const shot=async name=>{
@@ -151,6 +151,14 @@ try{
  await p.locator('#inventoryTableBody').scrollIntoViewIfNeeded()
  await shot('staff')
  await p.goto('https://test.invalid/index.html')
+ await p.getByText('5 in stock').first().waitFor()
+ assert(await p.locator('script[src*="/_next/"]').count()>0)
+ assert.equal(await p.locator('meta[property="og:image"]').getAttribute('content'),'https://kezrblx.xyz/kezuma-preview.jpg')
+ await p.locator('.hero-banner-card img').evaluate(img=>img.decode())
+ await shot('next-store')
+ await p.fill('#searchInput','Sandbox gem')
+ await p.click('.search-btn')
+ await p.locator('#clearButton').click()
  await p.getByText('5 in stock').first().waitFor()
  await p.locator('#accountGrid .buy-btn').first().click()
  // Another checkout takes two units while this modal is open.

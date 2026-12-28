@@ -1,3 +1,5 @@
 {
+  "framework": null,
+  "outputDirectory": "out",
   "buildCommand": "node lib/preview-authorization.cjs"
 }
