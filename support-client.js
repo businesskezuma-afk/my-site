@@ -7,6 +7,11 @@ const Support = (() => {
   const realtime=window.labSupport && $('chatInputMsg') ? labSupportClient() : null
   const input = $('chatInputMsg')
   const area = $('chatBodyContainer')
+  const probe = realtime && !liveStore && location.search==='?chatTest=realtime'
+  let broadcasts=0, subscription='waiting', delivered=0
+  function report(){
+    if(probe)$('chatHeaderTitle').textContent='Polling off · '+subscription+' · events '+broadcasts+' · updates '+delivered
+  }
   const note = $('supportNotice')
   const labels = {admin:'Support', customer:'You', assistant:'AI support', system:'Support', order:'Order status'}
   function node(tag, cls, text){
@@ -48,10 +53,13 @@ const Support = (() => {
     if(channel)(realtime||supabaseClient).removeChannel(channel)
     topic=next
     if(!next)return
+    if(probe){subscription='connecting';broadcasts=delivered=0;report()}
     channel=(realtime||supabaseClient).channel('support:'+next).on('broadcast',{event:'refresh'},()=>{
+      if(topic!==next)return
+      if(probe){broadcasts++;report()}
       // Broadcast payloads are untrusted. Refetch the authorized snapshot instead.
-      if(!refreshTimer)refreshTimer=setTimeout(()=>{refreshTimer=null;refresh()},350)
-    }).subscribe()
+      if(!refreshTimer)refreshTimer=setTimeout(()=>{refreshTimer=null;refresh(probe)},350)
+    }).subscribe(state=>{if(probe&&topic===next){subscription=state;report()}})
   }
   function render(data){
     {
@@ -74,14 +82,19 @@ const Support = (() => {
     area.replaceChildren(...nodes)
     area.scrollTop=area.scrollHeight
   }
-  async function refresh(){
+  async function refresh(fromBroadcast=false){
     if(reading){dirty=true;return}
     if($('chatPopupBox').style.display!=='flex')return
     reading=true
     try{
       const current=generation, target=active
       const data=await call({op:'read',staff:false,thread:target})
-      if(current===generation && ($('chatPopupBox').style.display==='flex'))render(data)
+      if(current===generation && ($('chatPopupBox').style.display==='flex')){
+        const before=area.dataset.key
+        render(data)
+        if(probe&&fromBroadcast===true&&before!==area.dataset.key)delivered++
+        report()
+      }
       if(!busy&&!pending){note.textContent='';$('supportRetry').hidden=true}
     }catch(e){
       note.textContent=e.message
@@ -127,7 +140,7 @@ const Support = (() => {
     }
     if(!pending)note.textContent='Connecting…'
     refresh()
-    timer=setInterval(refresh,12000)
+    if(!probe)timer=setInterval(refresh,12000)
     input.focus()
   }
   if(input){
