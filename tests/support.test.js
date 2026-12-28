@@ -6,10 +6,59 @@ const env={SUPPORT_ENV:'preview',VERCEL_ENV:'preview',SUPPORT_SUPABASE_URL:'http
   SUPPORT_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SERVICE_ROLE_KEY:'test-only',OPENAI_API_KEY:'fake-test'}
 const headers={host:'demo.invalid',origin:'https://demo.invalid','x-kez-support':'1','content-type':'application/json',
   cookie:'__Host-kez_support='+'a'.repeat(64)}
-async function call(body,request,overrides={},config=env){
+async function call(body,request,overrides={},config=env,method='POST'){
   const res={headers:{},setHeader(k,v){this.headers[k]=v},status(n){this.code=n;return this},json(body){this.body=body}}
-  await endpoint(config,request)({method:'POST',body,headers:{...headers,...overrides}},res)
+  await endpoint(config,request)({method,body,headers:{...headers,...overrides}},res)
   return res
+}
+
+// Only the handler runs for real. All Auth and RPC requests stay in memory.
+function orderFixture(){
+  const owner=randomUUID(), other=randomUUID()
+  const orders=[{order_id:'OLD-A'},{order_id:'OLD-A2'}]
+  const ownOrder={order_id:'OLD-B'}
+  const histories=new Map([['customer:'+owner,orders],['customer:'+other,[ownOrder]]])
+  const users=new Map([[owner,randomUUID()],[other,randomUUID()]])
+  const calls=[]
+  async function request(url,options){
+    if(url===env.SUPPORT_SUPABASE_URL+'/auth/v1/user'){
+      const id=[...users].find(([,token])=>options.headers.Authorization==='Bearer '+token)?.[0]
+      return id ? Response.json({id,email_confirmed_at:'confirmed'}) : new Response(null,{status:401})
+    }
+    assert.equal(url,env.SUPPORT_SUPABASE_URL+'/rest/v1/rpc/support_action')
+    const rpc=JSON.parse(options.body)
+    if(rpc.op==='limit')return Response.json(true)
+    calls.push(rpc)
+    assert.equal(rpc.op,'history')
+    assert.ok(histories.has(rpc.principal))
+    return Response.json(histories.get(rpc.principal))
+  }
+  const as=(id,body,method)=>call(body,request,{authorization:'Bearer '+users.get(id)},env,method)
+  return {owner,other,orders,ownOrder,calls,as}
+}
+
+test('history follows the verified customer even when the same browser changes accounts',async()=>{
+  const {owner,other,orders,ownOrder,calls,as}=orderFixture()
+  for(const id of [owner,other,owner]){
+    const res=await as(id,{op:'history',owner,principal:'customer:'+owner,order_id:orders[0].order_id})
+    assert.equal(res.code,200)
+    assert.deepEqual(res.body,id===owner?orders:[ownOrder])
+    assert.deepEqual(calls.splice(0),[{op:'history',principal:'customer:'+id,arg:{}}])
+  }
+})
+
+for(const [op,methods] of [['edit',['POST','PATCH','PUT']],['cancel',['POST']],['delete',['POST','DELETE']]]){
+  test('customer cannot '+op+' another customer’s historical orders',async()=>{
+    const {owner,other,orders,calls,as}=orderFixture()
+    for(const {order_id} of orders){
+      for(const method of methods){
+        const res=await as(other,{op,order_id,owner,status:'Cancelled'},method)
+        assert.equal(res.code,method==='POST'?400:405,method+' '+order_id)
+        assert.deepEqual(res.body,{error:'Request rejected'})
+        assert.deepEqual(calls,[])
+      }
+    }
+  })
 }
 test('invalid input and unsolicited privileged fields cannot control RPC',()=>{
   for(const text of ['','  ','a'.repeat(1001),42])assert.throws(()=>parse({op:'send',request:randomUUID(),text}))
