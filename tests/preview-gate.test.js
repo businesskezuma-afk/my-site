@@ -21,6 +21,7 @@ test('security Preview blocks failing or missing tests and skips unrelated build
   writeFileSync(join(cwd, 'index.html'), 'fixture')
   writeFileSync(join(cwd, '.env'), 'fixture')
   assert.equal(run(), 1)
+  assert.equal(run('preview', 'feature/security-inventory-integration'), 1)
   mkdirSync(join(cwd, 'tests'))
   const suite = join(cwd, 'tests', 'support.test.js')
   writeFileSync(suite, "require('node:test')('fixture', () => { throw Error('expected failure') })")

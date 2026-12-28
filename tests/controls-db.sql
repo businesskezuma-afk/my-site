@@ -1,0 +1,83 @@
+\ir activity-db.sql
+create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+alter table storage.objects add column name text;
+\ir ../supabase/migrations/20270102000000_controls.sql
+begin;
+set local role authenticated;
+do $$
+declare cfg jsonb;
+begin
+ assert public.is_store_admin();
+ cfg:=public.kez_save_controls(1,'Updates','mark.bnsacc1',false,true,7,20);
+ assert cfg->>'minutes'='20';
+ begin perform public.kez_save_controls(1,'Old','test',true,false,7,20);raise exception 'stale accepted';exception when others then assert sqlerrm='Reload settings';end;
+ begin perform public.kez_save_controls(2,'Old','test',false,false,7,20);raise exception 'no payments';exception when check_violation then null;end;
+ begin perform public.kez_save_controls(2,'Old','evil.com/path',true,false,7,20);raise exception 'bad contact';exception when check_violation then null;end;
+ insert into storage.objects values('kez-products','products/'||gen_random_uuid()||'.webp');
+ begin insert into storage.objects values('kez-products','products/foo.svg');raise exception 'invalid upload';exception when insufficient_privilege then null;end;
+ begin insert into storage.objects values('images','legacy');raise exception 'legacy write';exception when insufficient_privilege then null;end;
+ update storage.objects set name='bad' where bucket_id='kez-products';assert not found;
+ delete from storage.objects where bucket_id='kez-products';assert not found;
+ perform set_config('test.uid','00000000-0000-0000-0000-000000000008',true);
+ begin insert into storage.objects values('kez-products','products/'||gen_random_uuid()||'.webp');raise exception 'customer upload';exception when insufficient_privilege then null;end;
+ begin perform public.kez_payment_states(array['fake']);raise exception 'leak';exception when others then assert sqlerrm='Staff required';end;
+ begin perform public.kez_save_controls(2,'test','test',true,false,7,20);raise exception 'settings leak';exception when others then assert sqlerrm='Staff required';end;
+end $$;
+set local role anon;
+do $$begin
+ assert public.kez_controls()->>'notice'='Updates';
+ assert not has_function_privilege('anon','public.kez_payment(text,text)','execute');
+ begin insert into storage.objects values('kez-products','products/'||gen_random_uuid()||'.webp');raise exception 'guest upload';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+do $$
+declare buyer text:='00000000-0000-0000-0000-000000000008';staff text:='00000000-0000-0000-0000-000000000009';
+ p jsonb:=jsonb_build_object('item','widget','quantity',2,'unitPrice',6,'payment','GCash','request',gen_random_uuid());c text;
+begin
+ assert public.support_action('checkout','customer:'||buyer,p)->>'error'='payment_disabled';
+ p:=p||'{"payment":"MariBank"}';
+ c:=public.support_action('checkout','customer:'||buyer,p)->>'code';assert c is not null;
+ perform set_config('test.uid',staff,true);
+ perform public.kez_save_controls(2,'Test','test',true,false,7,20);
+ assert public.support_action('checkout','customer:'||buyer,p)->>'code'=c;
+ begin perform public.kez_payment(c,'verified');raise exception 'verified without report';exception when others then assert sqlerrm='Action unavailable';end;
+ perform set_config('test.uid',buyer,true);
+ perform public.kez_payment(c,'submitted');
+ update auth.users set raw_app_meta_data='{"store_admin":true}' where id=buyer::uuid;
+ begin perform public.kez_payment(c,'verified');raise exception 'self approval';exception when others then assert sqlerrm='Action unavailable';end;
+ perform set_config('test.uid',staff,true);
+ update public.orders set reserved_until=now()-interval '1 second' where order_id=c;
+ begin perform public.kez_payment(c,'verified');raise exception 'late approval';exception when others then assert sqlerrm='Reservation unavailable';end;
+ assert public.kez_stock_expire()=1;
+ assert public.kez_payment_states(array[c])->>c='reconcile';
+ begin perform public.kez_payment(c,'verified');raise exception 'expired approval';exception when others then assert sqlerrm='Action unavailable';end;
+ begin update public.orders set status='Processing' where order_id=c;raise exception 'reopened';exception when others then assert sqlerrm='Invalid order transition';end;
+ assert (select available=10 from public.kez_stock() where product='widget');
+ p:=p||jsonb_build_object('payment','GCash','request',gen_random_uuid());
+ c:=public.support_action('checkout','customer:'||buyer,p)->>'code';
+ perform set_config('test.uid',buyer,true);
+ perform public.kez_payment(c,'submitted');perform public.kez_payment(c,'submitted');
+ perform set_config('test.uid',staff,true);
+ perform public.kez_payment(c,'verified');perform public.kez_payment(c,'verified');
+ assert (select total=8 and held=0 from stock_private.balance where product='widget');
+ assert public.kez_payment_states(array[c])->>c='verified';
+ begin perform public.kez_stock_return(c,'premature');raise exception 'premature return';exception when others then assert sqlerrm='Complete sale before return';end;
+ assert (select total=8 from stock_private.balance where product='widget');
+ begin update public.orders set status='Cancelled' where order_id=c;raise exception 'paid cancellation';exception when others then assert sqlerrm='Reconcile payment first';end;
+ update public.orders set status='Completed' where order_id=c;
+ perform public.kez_stock_return(c,'authorized refund handled separately');
+ perform public.kez_stock_return(c,'retry');
+ assert (select total=10 from stock_private.balance where product='widget');
+ assert public.kez_payment_states(array[c])->>c='returned';
+ assert (select count(*) from activity_private.payment_checks)=1;
+ assert not has_table_privilege('authenticated','activity_private.payment_checks','select');
+ insert into public.orders(order_id,item_id,status,price,payment_method) values('ORD-GUEST01','DG-test','Processing','30','GCash');
+ begin update public.orders set status='Completed' where order_id='ORD-GUEST01';raise exception 'skipped check';exception when others then assert sqlerrm='Reconcile payment first';end;
+ perform public.kez_payment('ORD-GUEST01','verified');
+ perform public.kez_payment('ORD-GUEST01','verified');
+ assert public.kez_payment_states(array['ORD-GUEST01'])->>'ORD-GUEST01'='verified';
+ update public.orders set status='Completed' where order_id='ORD-GUEST01';
+ assert (select count(*) from activity_private.payment_checks)=2;
+ begin update public.orders set status=null where order_id=c;raise exception 'blank';exception when others then assert sqlerrm='Invalid order transition';end;
+end $$;
+rollback;

@@ -1,5 +1,6 @@
 tests/*
 !tests/support.test.js
+!tests/inventory.test.js
 supabase/
 SUPPORT.md
 AGENTS.md

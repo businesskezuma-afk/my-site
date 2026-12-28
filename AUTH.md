@@ -11,7 +11,7 @@ Preview only. No live migration is authorized. The legacy storefront and existin
 
 ## Verification and rollback
 
-Apply 20261230000000_staff_mfa.sql after the Auth and email migrations in the isolated sandbox. Enable TOTP enrollment and verification. Supervise the first staff sign-in on admin.html with a verified operator. Scan the private QR in an authenticator app and enter its current six-digit code. Never share the QR or save a screenshot. Subsequent logins require the existing factor. For lost devices revoke staff roles and sessions first, then independently verify the operator before assisted re-enrollment. Never permit password-only fallback.
+Apply 20261230000001_staff_mfa.sql after the Auth and email migrations in the isolated sandbox. Enable TOTP enrollment and verification. Supervise the first staff sign-in on admin.html with a verified operator. Scan the private QR in an authenticator app and enter its current six-digit code. Never share the QR or save a screenshot. Subsequent logins require the existing factor. For lost devices revoke staff roles and sessions first, then independently verify the operator before assisted re-enrollment. Never permit password-only fallback.
 
 Store RLS, storage and mail operations use is_store_admin. Support operations use staff_mfa_ok with the caller's JWT and publishable key. Both require an active AAL2 session tied to a verified TOTP factor and current server-managed role. Older Previews using this database may lose staff access until updated. Keep staff operations disabled if the migration or role checks fail. Verify with tests/staff-mfa.sql only on an empty disposable PostgreSQL cluster. It includes the legacy, email, Auth and support fixtures.
 
