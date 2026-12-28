@@ -1,0 +1,15 @@
+const { createClient } = supabase;
+const supabaseUrl = 'https://ytrtivbepvpjbgdtuqrt.supabase.co';
+const supabaseKey = 'sb_publishable_qWOJctjWQouOqSzjek73pw_FYz7MbyS';
+const supabaseClient = marketplaceClient(createClient, supabaseUrl, supabaseKey, true);
+
+
+window.staffChat = {
+  authorized:()=>verifiedAdmin(supabaseClient,'support_admin'),
+  call:payload=>Support.call(payload),
+  watch(refresh){
+    const channel=supabaseClient.channel('support:staff')
+      .on('broadcast',{event:'refresh'},refresh).subscribe()
+    return ()=>supabaseClient.removeChannel(channel)
+  }
+}

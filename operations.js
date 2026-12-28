@@ -26,22 +26,12 @@ const Operations=(()=>{
    return el
  }
  async function metrics(){
-   const stats=$('opsStats'),chart=$('opsChart')
+   let detail
    try{
-     const m=await rpc('store_metrics')
-     if(!Number.isInteger(m?.orders))throw Error()
-     stats.replaceChildren();chart.replaceChildren()
-     for(const [label,val] of [['Orders',m.orders],['Pending',m.pending],['Completed',m.completed],['Cancelled',m.cancelled],
-       ['Verified sales','₱'+Number(m.revenue).toLocaleString('en-PH')],['Customers',m.customers],['Awaiting reply',m.support],['Products',m.products],['Available listings',m.available],['Unsold units',m.units],['Low stock',m.low],['Sold out',m.sold_out]]){
-       const item=make('div','');item.append(make('strong',val),make('span',label));stats.append(item)
-     }
-     const max=Math.max(...m.trend.map(x=>x.orders),1)
-     if(!m.trend.length)chart.textContent='No new orders in the last seven days.'
-     for(const d of m.trend){
-       const bar=make('progress','');bar.max=max;bar.value=d.orders
-       const line=make('label',d.day+' ');line.append(bar,document.createTextNode(' '+d.orders+' orders · ₱'+Number(d.sales).toLocaleString('en-PH')));chart.append(line)
-     }
-   }catch{stats.textContent='Statistics unavailable. Check staff access and database migrations.';chart.replaceChildren()}
+     detail=await rpc('store_metrics')
+     if(!Number.isInteger(detail?.orders)||!Array.isArray(detail.trend))throw Error()
+   }catch{detail={error:true}}
+   window.dispatchEvent(new CustomEvent('kez:metrics',{detail}))
  }
  async function customers(event){
    event.preventDefault()
@@ -61,7 +51,7 @@ const Operations=(()=>{
      }
    }catch{list.textContent='Customer search unavailable.'}
  }
- function order(row,o){
+ function order(target,o){
    const details=make('details',''),note=make('textarea','')
    note.maxLength=2000;note.setAttribute('aria-label','Internal staff note')
    const save=button('Save note',async()=>{await rpc('notes',{code:o.order_id,note:note.value});info.textContent='Saved'})
@@ -75,7 +65,7 @@ const Operations=(()=>{
        note.dataset.loaded='yes';note.disabled=save.disabled=false
      }catch{info.textContent='Note unavailable'}
    }
-   row.cells[0].append(timeline(o),details)
+   target.append(timeline(o),details)
  }
  function reviews(rows){
    const table=$('vouchesTableBody');table.replaceChildren()

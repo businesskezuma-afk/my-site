@@ -2,7 +2,7 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path')
 const root=path.resolve(__dirname,'..','out')
 const host='127.0.0.1:48173'
-const files=['store-base.css','store-runtime.js','sandbox-store.js','store-controls.js','operations.js','reviews.html','vouch.html','activity.js','index.html','admin.html','market.css','storefront.css','stock.js','stock-admin.js','marketplace-client.js','support-client.js','support.css','kezuma.webp','kezuma-preview.jpg']
+const files=['admin.css','admin-chat.css','reviews.css','vouch.css','admin-runtime.js','review-client.js','staff-session.js','admin-chat.html','store-base.css','store-runtime.js','sandbox-store.js','store-controls.js','operations.js','reviews.html','vouch.html','activity.js','index.html','admin.html','market.css','storefront.css','stock.js','stock-admin.js','marketplace-client.js','support-client.js','support.css','kezuma.webp','kezuma-preview.jpg']
 const catalog=[25,3,0].map((total,i)=>({id:'TEST-'+(i+1),account:['Sandbox fruit','Sandbox bundle','Sandbox item'][i],listing_type:'Item',price:[30,75,50][i],game:'Blox Fruits',status:'Available',product_description:'Test inventory only. No purchase or payment.'}))
 const inventory=catalog.map((p,i)=>({product:p.id,total:[25,3,0][i],held:0,threshold:3,minutes:15}))
 http.createServer((req,res)=>{

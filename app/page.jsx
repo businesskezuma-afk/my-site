@@ -9,6 +9,9 @@ import Runtime from './Runtime'
 
 export default function Storefront() {
   return <Runtime>
+    {['store-base','storefront','support','market'].map(name =>
+      <link key={name} rel="stylesheet" precedence="page" href={'/'+name+'.css'} />
+    )}
     <Navigation />
     <Announcements />
     <Hero />

@@ -1,12 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Admin Live Chat Dashboard - Ascend Trading</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='black'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='%23ff0033' font-family='Arial, sans-serif' font-weight='900' font-size='75'>K</text></svg>">
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', Arial, sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', Arial, sans-serif; }
   :root {
     --bg: #050706; --surface: #0a0f0d; --surface-soft: #111814;
     --border: #17221c; --border-light: #22332a; --text: #eef4f0;
@@ -14,22 +6,22 @@
     --green-soft: rgba(0,213,100,.12); --danger: #ff5f56;
   }
   body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-  
+
   .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
   .top-bar h2 { color: var(--green-light); font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 8px; text-shadow: 0 0 15px rgba(0,213,100,0.2); }
-  
-  .back-btn { 
-    display: inline-flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; 
-    font-size: 11px; font-weight: 900; background: var(--surface-soft); padding: 10px 16px; 
+
+  .back-btn {
+    display: inline-flex; align-items: center; gap: 8px; color: #fff; text-decoration: none;
+    font-size: 11px; font-weight: 900; background: var(--surface-soft); padding: 10px 16px;
     border-radius: 10px; border: 1px solid var(--border-light); transition: 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.3);
   }
-  .back-btn:hover { 
-    background: var(--green); color: #000; border-color: var(--green); 
+  .back-btn:hover {
+    background: var(--green); color: #000; border-color: var(--green);
     transform: translateY(-1px); box-shadow: 0 4px 15px rgba(0,213,100,0.3);
   }
 
   .main-layout { display: flex; flex: 1; height: calc(100vh - 65px); overflow: hidden; }
-  
+
   .conv-sidebar { width: 340px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
   .sidebar-header { padding: 16px; font-size: 10px; font-weight: 900; color: var(--muted); text-transform: uppercase; border-bottom: 1px solid var(--border); background: var(--surface-soft); letter-spacing: 0.5px; }
   .conv-list { flex: 1; overflow-y: auto; }
@@ -45,12 +37,12 @@
 
   .chat-pane { flex: 1; display: flex; flex-direction: column; background: var(--bg); }
   .chat-header-info { padding: 16px 24px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 900; color: #fff; display: flex; align-items: center; justify-content: space-between; }
-  
+
   .delete-conv-btn { background: rgba(255,95,92,0.1); color: var(--danger); border: 1px solid rgba(255,95,92,0.3); padding: 7px 12px; border-radius: 8px; font-size: 10px; font-weight: 900; cursor: pointer; transition: 0.2s; }
   .delete-conv-btn:hover { background: var(--danger); color: #fff; }
 
   .chat-messages { flex: 1; padding: 25px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; background: radial-gradient(circle at center, rgba(0,213,100,0.03), transparent 70%), var(--bg); }
-  
+
   .msg-bubble { padding: 12px 16px; border-radius: 12px; max-width: 65%; word-break: break-word; font-size: 12px; line-height: 1.5; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
   .msg-bubble.customer { align-self: flex-start; background: var(--surface-soft); color: var(--text); border: 1px solid var(--border-light); }
   .msg-bubble.admin { align-self: flex-end; background: var(--green); color: #000; font-weight: 700; box-shadow: 0 4px 15px rgba(0,213,100,0.25); }
@@ -77,67 +69,8 @@
   .chat-input-area { padding: 16px 24px; background: var(--surface); border-top: 1px solid var(--border); display: flex; gap: 12px; align-items: center; }
   .form-control { flex: 1; padding: 12px 16px; background: var(--bg); border: 1px solid var(--border-light); border-radius: 10px; color: #fff; font-size: 13px; outline: none; transition: 0.2s; }
   .form-control:focus { border-color: var(--green); background: #070b09; box-shadow: 0 0 12px rgba(0,213,100,0.15); }
-  
+
   .btn { padding: 12px 22px; background: var(--green); color: #000; border: none; font-weight: 900; border-radius: 10px; cursor: pointer; font-size: 12px; transition: 0.2s; box-shadow: 0 4px 15px rgba(0,213,100,0.25); text-transform: uppercase; }
   .btn:hover { background: var(--green-light); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,213,100,0.35); }
 
   .empty-chat { text-align: center; color: var(--muted); margin: auto; font-size: 13px; font-weight: bold; }
-</style>
-<link rel="stylesheet" href="support.css">
-<link rel="stylesheet" href="market.css"></head>
-<body>
-
-<div class="top-bar">
-  <h2>💬 Live Support Dashboard</h2>
-  <a href="admin.html" class="back-btn">
-    <span>←</span> Back to Admin Panel
-  </a>
-</div>
-
-<div class="main-layout">
-  <div class="conv-sidebar">
-    <div class="sidebar-header">Conversations (<span id="convCount">0</span>)</div>
-    <input type="search" id="chatQuery" placeholder="Find conversation ID" aria-label="Conversation ID"><select id="chatFilter" aria-label="Queue"><option value="">All recent</option><option value="waiting">Waiting</option><option value="human">Human support</option><option value="ai">Automated</option><option value="archived">Archived</option></select>
-    <div class="conv-list" id="conversationsList">
-      <div style="padding: 20px; text-align: center; color: var(--muted); font-size: 12px;">Loading conversations...</div>
-    </div>
-  </div>
-
-  <div class="chat-pane">
-    <div class="chat-header-info" id="chatHeaderTitle">
-      Select a conversation on the left
-    </div>
-    
-    <div id="chatMessagesArea" class="chat-messages">
-      <div class="empty-chat">No conversation selected. Click on the list on the left to start chatting.</div>
-    </div>
-
-    <div class="support-status"><span id="supportNotice" role="status"></span><button id="supportRetry" hidden>Retry</button></div>
-    <div id="staffActions" class="support-tools" hidden><button id="askHuman">Take over</button><button id="archiveChat">Archive</button></div>
-    <div class="chat-input-area" id="chatInputArea" style="display:none">
-      <input id="adminReplyInput" class="form-control" aria-label="Reply" placeholder="Reply as support…">
-      <button class="btn" id="supportSend">Send</button>
-    </div>
-  </div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/api/browser-config"></script>
-<script src="marketplace-client.js"></script>
-<script>
-  const { createClient } = supabase;
-  const supabaseUrl = 'https://ytrtivbepvpjbgdtuqrt.supabase.co';
-  const supabaseKey = 'sb_publishable_qWOJctjWQouOqSzjek73pw_FYz7MbyS';
-  const supabaseClient = marketplaceClient(createClient, supabaseUrl, supabaseKey, true);
-
-  // SECURITY CHECK: I-verify ang Supabase Auth session ng admin
-  async function checkAdminSession() {
-    if (!await verifiedAdmin(supabaseClient,'support_admin')) location.replace('admin.html');
-  }
-  setInterval(checkAdminSession,30000);
-  checkAdminSession();
-
-</script>
-<script src="support-client.js"></script>
-</body>
-</html>

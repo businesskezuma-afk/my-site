@@ -87,10 +87,10 @@ const Inventory=(()=>{
    if(error){el('stockList').textContent='Inventory unavailable. Check the stock migration and staff permissions.';return}
    render()
  }
- function order(row,o){
+ function order(target,o){
    if(!o.quantity)return
-   row.cells[0].append(node('p',o.quantity+' × ₱'+o.unit_price+' · '+o.inventory_state+(o.inventory_state==='held'?' until '+new Date(o.reserved_until).toLocaleString():'')))
-   if(o.inventory_state==='sold'&&o.status==='Completed')row.cells[0].append(control('Return stock',async()=>{
+   target.append(node('p',o.quantity+' × ₱'+o.unit_price+' · '+o.inventory_state+(o.inventory_state==='held'?' until '+new Date(o.reserved_until).toLocaleString():'')))
+   if(o.inventory_state==='sold'&&o.status==='Completed')target.append(control('Return stock',async()=>{
      const reason=prompt('Confirm authorized return of all units. Enter the reason.')
      if(!reason?.trim()||!confirm('Restock '+o.quantity+' units? This does not issue a payment refund.'))return
      const {error}=await supabaseClient.rpc('kez_stock_return',{code:o.order_id,reason})
