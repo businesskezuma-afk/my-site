@@ -23,8 +23,8 @@ function marketplaceClient(createClient, url, key, admin=false) {
 }
 
 // General store auth and checkout remain disabled on inventory previews.
-function labSupportClient(admin=false){
-  return supabase.createClient('https://hbldnqkdsigpidachkps.supabase.co',window.labPublicKey,{auth:{
+function labSupportClient(admin=false,transport){
+  return supabase.createClient('https://hbldnqkdsigpidachkps.supabase.co',window.labPublicKey,{...(transport?{realtime:{transport}}:{}),auth:{
     storage:sessionStorage,storageKey:admin?'inventory-lab-staff':'inventory-lab-guest',
     persistSession:admin,autoRefreshToken:admin,detectSessionInUrl:false
   }})

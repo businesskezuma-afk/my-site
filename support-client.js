@@ -4,15 +4,42 @@ const Support = (() => {
   let generation=0
   let ready, channel, topic, timer, active, refreshTimer, pending, busy=false, reading=false, dirty=false
   const offline = !liveStore && !window.kezSandbox && !window.labSupport
-  const realtime=window.labSupport && $('chatInputMsg') ? labSupportClient() : null
+  const outage=window.labSupport===true && !liveStore && $('chatInputMsg') && location.search==='?chatTest=reconnect'
+  let link='Online',socket,attempts=0,polls=0,misses=0,lastChange='none'
+  // Only the opt-in guest client uses this transport. The SDK owns all reconnects.
+  const transport=outage ? class extends WebSocket {
+    constructor(...args){
+      super(...args)
+      socket=this
+      attempts++
+      if(link!=='Online')this.close()
+      report()
+    }
+  } : undefined
+  const realtime=window.labSupport && $('chatInputMsg') ? labSupportClient(false,transport) : null
   const input = $('chatInputMsg')
   const area = $('chatBodyContainer')
   const probe = realtime && !liveStore && location.search==='?chatTest=realtime'
   let broadcasts=0, subscription='waiting', delivered=0
   function report(){
+    if(outage)$('chatHeaderTitle').textContent=link+' · '+subscription+' · sockets '+attempts+' · polls '+polls+' · failed '+misses+' · last '+lastChange
     if(probe)$('chatHeaderTitle').textContent='Polling off · '+subscription+' · events '+broadcasts+' · updates '+delivered
   }
   const note = $('supportNotice')
+  if(outage){
+    const controls=document.createElement('div')
+    for(const mode of ['Offline','HTTP only','Online']){
+      const button=node('button','',mode)
+      button.type='button'
+      button.onclick=()=>{
+        link=mode
+        if(mode!=='Online')socket?.close()
+        report()
+      }
+      controls.append(button)
+    }
+    area.before(controls)
+  }
   const labels = {admin:'Support', customer:'You', assistant:'AI support', system:'Support', order:'Order status'}
   function node(tag, cls, text){
     const el=document.createElement(tag)
@@ -21,6 +48,7 @@ const Support = (() => {
     return el
   }
   async function post(data){
+    if(outage&&link==='Offline')throw Error('Simulated chat outage')
     const headers={'Content-Type':'application/json','X-Kez-Support':'1'}
     if(data.staff || !['init','logout'].includes(data.op)){
       const {data:{session},error}=await supabaseClient.auth.getSession()
@@ -58,8 +86,8 @@ const Support = (() => {
       if(topic!==next)return
       if(probe){broadcasts++;report()}
       // Broadcast payloads are untrusted. Refetch the authorized snapshot instead.
-      if(!refreshTimer)refreshTimer=setTimeout(()=>{refreshTimer=null;refresh(probe)},350)
-    }).subscribe(state=>{if(probe&&topic===next){subscription=state;report()}})
+      if(!refreshTimer)refreshTimer=setTimeout(()=>{refreshTimer=null;refresh(true)},350)
+    }).subscribe(state=>{if((probe||outage)&&topic===next){subscription=state;report()}})
   }
   function render(data){
     {
@@ -92,11 +120,13 @@ const Support = (() => {
       if(current===generation && ($('chatPopupBox').style.display==='flex')){
         const before=area.dataset.key
         render(data)
+        if(outage && before!==area.dataset.key)lastChange=fromBroadcast===true?'Realtime':fromBroadcast==='poll'?'poll':'initial'
         if(probe&&fromBroadcast===true&&before!==area.dataset.key)delivered++
         report()
       }
       if(!busy&&!pending){note.textContent='';$('supportRetry').hidden=true}
     }catch(e){
+      if(outage&&fromBroadcast==='poll'){misses++;report()}
       note.textContent=e.message
       $('supportRetry').hidden=false
     }
@@ -140,7 +170,7 @@ const Support = (() => {
     }
     if(!pending)note.textContent='Connecting…'
     refresh()
-    if(!probe)timer=setInterval(refresh,12000)
+    if(!probe)timer=setInterval(()=>{if(outage)polls++;refresh('poll')},12000)
     input.focus()
   }
   if(input){
