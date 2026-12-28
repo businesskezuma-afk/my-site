@@ -51,7 +51,7 @@ export default function Reviews() {
     let current=true
     async function load(){
       try {
-        const {data,error}=await window.reviewClient.rpc('kez_reviews')
+        const {data,error}=await window.reviewClient.rpc(window.labSupport?'kez_lab_reviews':'kez_reviews')
         if(error || !Array.isArray(data))throw Error()
         if(current)setReviews(data)
       } catch { if(current)setFailed(true) }

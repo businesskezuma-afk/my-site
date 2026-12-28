@@ -7,5 +7,5 @@ module.exports = function config(req,res){
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Type','application/javascript; charset=utf-8')
   const isolated=require('../lib/inventory').config(process.env)
-  res.end('window.kezSandbox='+JSON.stringify(!isolated&&valid?{url,key}:null)+(isolated?';window.inventoryPreview=true;window.labPublicKey='+JSON.stringify(isolated.apikey):''))
+  res.end('window.kezSandbox='+JSON.stringify(!isolated&&valid?{url,key}:null)+(isolated?';window.inventoryPreview=true;window.labSupport='+JSON.stringify(process.env.VERCEL_GIT_COMMIT_REF==='feature/security-inventory-integration')+';window.labPublicKey='+JSON.stringify(isolated.apikey):''))
 }

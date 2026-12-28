@@ -183,6 +183,7 @@ const SandboxStore=(()=>{
    $('itemType').value='Account'
    $('itemType').disabled=true
    const bar=Activity.make('div','Inventory sandbox · Test listings only · ','kpanel')
+   if(window.labSupport)bar.append(Activity.button('Staff chat',()=>location.assign('admin-chat.html')))
    bar.append(Activity.button('Sign out',logout))
    area.prepend(bar)
    staffBar=bar

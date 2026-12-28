@@ -784,7 +784,7 @@ async function loadAccounts(){
 async function loadLatestVouches() {
   const vouchesGrid = document.getElementById("vouchesGrid");
   try {
-    const {data:rows,error}=await supabaseClient.rpc('kez_reviews')
+    const {data:rows,error}=await (window.labSupport ? Support.realtime.rpc('kez_lab_reviews') : supabaseClient.rpc('kez_reviews'))
     const data=Array.isArray(rows)?rows.slice(0,4):[];
 
     if (error) throw error;

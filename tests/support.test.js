@@ -172,3 +172,22 @@ test('checkout gives a specific response when a payment option has been disabled
  assert.equal(result.code,422)
  assert.throws(()=>parse({...body,payment:'invalid'}))
 })
+test('integration support stays on the lab RPC and fails closed without its ticket',async()=>{
+  const token=randomUUID(),config={...env,VERCEL_GIT_COMMIT_REF:'feature/security-inventory-integration'}
+  let calls=0
+  const request=async(url,options)=>{
+    calls++
+    assert.equal(url,'https://hbldnqkdsigpidachkps.supabase.co/rest/v1/rpc/kez_lab_support')
+    assert.equal(options.headers.Authorization,undefined)
+    const body=JSON.parse(options.body)
+    assert.equal(body.ticket_in,token)
+    return Response.json(body.op==='limit'?true:[])
+  }
+  assert.equal((await call({op:'history'},request,{},config)).code,503)
+  assert.equal(calls,0)
+  config.INVENTORY_LAB_ACCESS='sb_publishable_test:'+token
+  const result=await call({op:'history'},request,{},config)
+  assert.equal(result.code,200)
+  assert.deepEqual(result.body,[])
+  assert.equal(calls,3)
+})

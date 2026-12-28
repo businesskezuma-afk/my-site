@@ -3,7 +3,8 @@ const Support = (() => {
   const $ = id => document.getElementById(id)
   let generation=0
   let ready, channel, topic, timer, active, refreshTimer, pending, busy=false, reading=false, dirty=false
-  const offline = !liveStore && !window.kezSandbox
+  const offline = !liveStore && !window.kezSandbox && !window.labSupport
+  const realtime=window.labSupport && $('chatInputMsg') ? labSupportClient() : null
   const input = $('chatInputMsg')
   const area = $('chatBodyContainer')
   const note = $('supportNotice')
@@ -44,10 +45,10 @@ const Support = (() => {
   }
   function watch(next){
     if(topic===next)return
-    if(channel)supabaseClient.removeChannel(channel)
+    if(channel)(realtime||supabaseClient).removeChannel(channel)
     topic=next
     if(!next)return
-    channel=supabaseClient.channel('support:'+next).on('broadcast',{event:'refresh'},()=>{
+    channel=(realtime||supabaseClient).channel('support:'+next).on('broadcast',{event:'refresh'},()=>{
       // Broadcast payloads are untrusted. Refetch the authorized snapshot instead.
       if(!refreshTimer)refreshTimer=setTimeout(()=>{refreshTimer=null;refresh()},350)
     }).subscribe()
@@ -165,7 +166,7 @@ const Support = (() => {
     ready=null;pending=null
     if(input){input.value='';render({});if($('chatPopupBox').style.display==='flex')toggle()}
   }
-  return {call,toggle,resetView,async logout(){
+  return {realtime,call,toggle,resetView,async logout(){
     resetView()
     await post({op:'logout'})
   }}
