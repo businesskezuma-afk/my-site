@@ -83,16 +83,26 @@ test('service errors, unauthenticated access, rate limit',async()=>{
   assert.equal((await call({op:'read'},async()=>new Response('',{status:500}))).code,503)
 })
 test('only verified staff with server-managed role may list conversations',async()=>{
-  for(const staff of [true,false]){
+  for(const [staff,mfa] of [[true,true],[true,false],[false,true]]){
+    const authorization='Bearer '+randomUUID()
+    let privileged=0
     const mock=async(url,opt)=>{
+      if(url.endsWith('/staff_mfa_ok')){
+        assert.equal(opt.headers.Authorization,authorization)
+        assert.equal(opt.headers.apikey,env.SUPPORT_PUBLISHABLE_KEY)
+        assert.deepEqual(JSON.parse(opt.body),{role_name:'support_admin'})
+        return Response.json(mfa)
+      }
       if(url.endsWith('/user'))return Response.json({id:randomUUID(),email_confirmed_at:new Date().toISOString(),app_metadata:{support_admin:staff},user_metadata:{support_admin:true}})
       const q=JSON.parse(opt.body)
       if(q.op==='limit')return Response.json(true)
+      privileged++
       assert(staff && q.principal.startsWith('staff:'))
       return Response.json([])
     }
-    const r=await call({op:'list',staff:true},mock,{authorization:'Bearer '+randomUUID()})
-    assert.equal(r.code,staff?200:403)
+    const r=await call({op:'list',staff:true},mock,{authorization})
+    assert.equal(r.code,staff&&mfa?200:403)
+    assert.equal(privileged,staff&&mfa?1:0)
   }
 })
 test('model chooses only approved multilingual templates, never supplies status',async()=>{

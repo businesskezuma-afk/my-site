@@ -25,6 +25,8 @@ function marketplaceClient(createClient, url, key, admin=false) {
 async function verifiedAdmin(client, claim="store_admin") {
   try {
     const {data:{user},error}=await client.auth.getUser()
-    return !error && !!user?.email_confirmed_at && user.app_metadata?.[claim]===true
+    if(error || !user?.email_confirmed_at || user.app_metadata?.[claim]!==true)return false
+    const access=await client.rpc('staff_mfa_ok',{role_name:claim})
+    return !access.error && access.data===true
   } catch { return false }
 }

@@ -19,7 +19,10 @@ test('unconfigured preview never uses the supplied production backend',async()=>
 test('verified staff claims are scoped and fail closed',async()=>{
   const {verifiedAdmin}=clientContext()
   const user={email_confirmed_at:'confirmed',user_metadata:{store_admin:true},app_metadata:{support_admin:true}}
-  const client={auth:{getUser:async()=>({data:{user}})}}
+  let elevated=false
+  const client={auth:{getUser:async()=>({data:{user}})},rpc:async()=>({data:elevated})}
+  assert.equal(await verifiedAdmin(client,'support_admin'),false)
+  elevated=true
   assert.equal(await verifiedAdmin(client),false)
   assert.equal(await verifiedAdmin(client,'support_admin'),true)
   user.app_metadata.store_admin=true

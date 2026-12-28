@@ -71,6 +71,12 @@
   .login-box { background: var(--surface-soft); border: 2px solid var(--green); border-radius: 18px; padding: 32px; width: 100%; max-width: 420px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.9), 0 0 30px rgba(0,213,100,0.2); }
   .login-box h2 { color: var(--green-light); font-size: 20px; margin-bottom: 6px; font-weight: 900; text-transform: uppercase; }
   .login-box p { color: var(--muted); font-size: 11px; margin-bottom: 22px; line-height: 1.5; }
+  .login-overlay { overflow:auto; padding:16px; box-sizing:border-box; }
+  .login-box { margin:auto; box-sizing:border-box; }
+  #staffQR { width:min(220px,100%); background:white; padding:10px; margin-bottom:14px; }
+  #staffCode { text-align:center; letter-spacing:.3em; font-size:20px; }
+  #staffMfa button { width:100%; justify-content:center; margin-top:12px; }
+  #staffNotice { color:var(--green-light); margin:12px 0 0; }
 
   #dgDescription { font: inherit; font-size: 13px; line-height: 1.55; resize: vertical; min-height: 100px; }
   #digitalGoodsFields .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
@@ -86,6 +92,7 @@
 
 <div id="loginOverlay" class="login-overlay">
   <div class="login-box">
+    <div id="staffPassword">
     <h2>ADMIN LOGIN</h2>
     <p>I-type ang iyong Supabase admin account credentials</p>
     <form onsubmit="handleLogin(event)">
@@ -93,6 +100,17 @@
       <input type="password" id="adminPassword" class="form-control" placeholder="Password" style="margin-bottom: 18px;" required>
       <button type="submit" class="btn primary" id="loginBtn" style="width: 100%; padding: 12px; justify-content: center;">LOG IN</button>
     </form>
+    </div>
+    <form id="staffMfa" hidden>
+      <h2>Admin verification</h2>
+      <p id="staffHint"></p>
+      <img hidden id="staffQR" alt="Scan with your authenticator app">
+      <label for="staffCode">6-digit authenticator code</label>
+      <input class="form-control" id="staffCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+      <button class="btn primary" id="verifyStaff">Verify and continue</button>
+      <button class="btn" id="cancelStaff" type="button">Back to login</button>
+    </form>
+    <p id="staffNotice" role="status"></p>
   </div>
 </div>
 
@@ -386,16 +404,97 @@
     note.textContent='Latest 100 transactional events. Preview delivery is redirected to the test inbox.';
   }
 
+  const staffEl=id=>document.getElementById(id);
+  let pendingFactor=null, checkingLogin=false;
+  function resetFactor(){
+    pendingFactor=null;
+    staffEl('staffCode').value='';
+    staffEl('staffQR').removeAttribute('src');
+    staffEl('staffQR').hidden=true;
+    staffEl('staffMfa').hidden=true;
+    staffEl('staffPassword').hidden=false;
+    staffEl('staffNotice').textContent='';
+  }
+  async function startFactor(user){
+    if(!user?.email_confirmed_at ||
+      (user.app_metadata?.store_admin!==true && user.app_metadata?.support_admin!==true))throw Error();
+    const mfa=supabaseClient.auth.mfa;
+    const factors=await mfa.listFactors();
+    if(factors.error)throw Error();
+    const existing=factors.data.totp.find(f=>f.status==='verified');
+    if(existing){
+      pendingFactor=existing.id;
+      staffEl('staffHint').textContent='Enter the current code from your authenticator app.';
+    }else{
+      if(factors.data.all.some(f=>f.status==='verified'))throw Error();
+      const setup=await mfa.enroll({factorType:'totp',issuer:'KEZRBLX',friendlyName:'KEZRBLX '+crypto.randomUUID().slice(0,8)});
+      if(setup.error)throw Error();
+      pendingFactor=setup.data.id;
+      staffEl('staffQR').src=setup.data.totp.qr_code;
+      staffEl('staffQR').hidden=false;
+      staffEl('staffHint').textContent='Scan this private QR code with your authenticator app. Keep it private and enter the code below.';
+    }
+    staffEl('adminPassword').value='';
+    staffEl('staffPassword').hidden=true;
+    staffEl('staffMfa').hidden=false;
+    staffEl('staffCode').focus();
+  }
+  async function cancelFactor(){
+    const incomplete=staffEl('staffQR').hidden ? null : pendingFactor;
+    resetFactor();
+    if(incomplete){
+      try{await supabaseClient.auth.mfa.unenroll({factorId:incomplete})}
+      catch{staffEl('staffNotice').textContent='Setup interrupted. Sign in again.'}
+    }
+    await supabaseClient.auth.signOut({scope:'local'});
+  }
+  staffEl('cancelStaff').onclick=cancelFactor;
+  staffEl('staffMfa').onsubmit=async event=>{
+    event.preventDefault();
+    const code=staffEl('staffCode').value;
+    if(checkingLogin || !pendingFactor || !/^\d{6}$/.test(code))return;
+    checkingLogin=true;
+    staffEl('verifyStaff').disabled=staffEl('cancelStaff').disabled=true;
+    staffEl('staffNotice').textContent='Verifying…';
+    staffEl('staffCode').value='';
+    try{
+      const result=await supabaseClient.auth.mfa.challengeAndVerify({factorId:pendingFactor,code});
+      if(result.error)throw Error();
+      resetFactor();
+      if(!await checkSession()){
+        await cancelFactor();
+        staffEl('staffNotice').textContent='Staff access unavailable. Contact the store owner.';
+      }
+    }catch{
+      staffEl('staffNotice').textContent='Verification failed. Check your code and try again.';
+      staffEl('staffCode').focus();
+    }finally{
+      checkingLogin=false;
+      staffEl('verifyStaff').disabled=staffEl('cancelStaff').disabled=false;
+    }
+  };
   async function checkSession() {
     const allowed = await verifiedAdmin(supabaseClient);
+    const wasOpen=staffEl('adminContent').style.display==='block';
     document.getElementById('loginOverlay').style.display = allowed ? 'none' : 'flex';
     document.getElementById('adminContent').style.display = allowed ? 'block' : 'none';
     if (allowed) loadAdminData();
+    else if(wasOpen){
+      location.reload();
+      return false;
+    }
+    else if(await verifiedAdmin(supabaseClient,'support_admin')){
+      location.replace('admin-chat.html');
+      return true;
+    }
     return allowed;
   }
 
   async function handleLogin(e) {
     e.preventDefault();
+    if(checkingLogin || pendingFactor)return;
+    checkingLogin=true;
+    resetFactor();
     const email = document.getElementById('adminEmail').value.trim();
     const password = document.getElementById('adminPassword').value;
     const btn = document.getElementById('loginBtn');
@@ -409,14 +508,16 @@
         password: password,
       });
 
-      if (error || !await checkSession()) throw Error();
+      if(error)throw Error();
+      await startFactor(data.user);
     } catch {
-      await supabaseClient.auth.signOut({scope:'local'});
+      await cancelFactor();
       alert("Staff login unavailable or access denied.");
     } finally {
       document.getElementById('adminPassword').value = '';
       btn.textContent = "LOG IN";
       btn.disabled = false;
+      checkingLogin=false;
     }
   }
 
@@ -425,6 +526,12 @@
     location.reload();
   }
 
+  supabaseClient.auth.onAuthStateChange(event=>{
+    if(event==='SIGNED_OUT'){
+      resetFactor();
+      if(staffEl('adminContent').style.display==='block')location.reload();
+    }
+  });
   checkSession();
 
   function updateShopStatus(val) {
@@ -956,7 +1063,7 @@
     return String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
   }
 
-  setInterval(checkSession,30000);
+  setInterval(()=>{if(!checkingLogin && !pendingFactor)checkSession()},30000);
 </script>
 
 </body>
