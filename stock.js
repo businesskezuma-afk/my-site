@@ -4,11 +4,10 @@ const Stock=(()=>{
  const item=a=>String(a?.listing_type||'').trim().toLowerCase()==='item'
  const get=a=>rows.get(String(a.id))
  const can=a=>!item(a)||get(a)?.available>0
- function badge(a){
-   if(!item(a))return ''
+ function status(a){
    const b=get(a)
-   return '<span class="kstock '+(!b?.available?'out':b.low?'low':'')+'">'+
-     (!b?'Stock unconfirmed':!b.available?'Out of stock':b.low?'Only '+b.available+' left':b.available+' in stock')+'</span>'
+   return {tone:!b?.available?'out':b.low?'low':'',
+     text:!b?'Stock unconfirmed':!b.available?'Out of stock':b.low?'Only '+b.available+' left':b.available+' in stock'}
  }
  function update(){
    const a=selectedCheckoutItem,b=get(a),n=el('units').valueAsNumber
@@ -56,5 +55,5 @@ const Stock=(()=>{
      if(el('orderSuccessView').style.display!=='block')update()
    }
  }
- return {sample,can,badge,step,open,update,item,refresh,copy,history,lock:v=>{busy=v}}
+ return {status,sample,can,step,open,update,item,refresh,copy,history,lock:v=>{busy=v}}
 })()

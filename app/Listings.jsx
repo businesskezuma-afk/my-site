@@ -1,8 +1,9 @@
+import { Catalog } from './Catalog'
+
 export default function Listings() {
   return <>
   <div id="message" className="message"></div>
-<div id="accountGrid" className="account-grid"></div>
-  <div id="paginationContainer" className="pagination-container" style={{display:'none'}}></div>
+<Catalog />
 
   <div className="payment-methods-section">
     <div className="payment-title">🔒 Accepted Payment Methods</div>

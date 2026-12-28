@@ -1,14 +1,11 @@
-import { readFileSync } from 'node:fs'
+import Dashboard from './Dashboard'
+import SupportWidget from './SupportWidget'
+import Checkout from './Checkout'
+import Authentication from './Authentication'
 import Listings from './Listings'
 import Hero from './Hero'
 import { Navigation, CatalogControls, Announcements } from './Controls'
 import Runtime from './Runtime'
-
-// Only static repository fragments are read here, never customer input.
-function Dialogs() {
-  const markup = readFileSync('app/dialogs.html','utf8')
-  return <div style={{display:'contents'}} dangerouslySetInnerHTML={{__html:markup}} />
-}
 
 export default function Storefront() {
   return <Runtime>
@@ -48,6 +45,9 @@ export default function Storefront() {
       <CatalogControls />
       <Listings />
     </div>
-    <Dialogs />
+    <Authentication />
+    <Dashboard />
+    <SupportWidget />
+    <Checkout />
   </Runtime>
 }

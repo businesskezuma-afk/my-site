@@ -64,6 +64,12 @@ Branch `feature/security-inventory-integration` combines security 764d3e6 with i
 
 The homepage now builds from the Next.js App Router in app/. Node 24, npm ci and npm run build generate out/index.html and the React assets. Vercel runs the existing authorization gate before static export and packages api/ separately. Keep the existing branch-only sandbox configuration. Do not serve the repository root.
 
-Run npm test and the isolated tests/inventory-browser.cjs and tests/browser.cjs suites after building (set EDGE=1 for Edge). The storefront still loads the existing client logic through app/Runtime.jsx. The dialog markup in app/dialogs.html is trusted source only. Migrate dialogs, catalog state and data fetching incrementally, then review the remaining standalone admin, staff chat, reviews and vouch pages. Preserve all existing URLs during the transition. No database changes are part of this migration.
+Run npm test and the isolated tests/inventory-browser.cjs and tests/browser.cjs suites after building (set EDGE=1 for Edge).
+
+### Phase 2 — customer storefront
+
+React now renders product cards, pagination, item overview, checkout, customer auth, dashboard tabs, orders, wishlist and support widget markup. The old dialogs.html injection is removed. The useStoreView hook synchronizes existing client callbacks with React, including transitions that immediately update form fields. Runtime.jsx still loads existing session, inventory, checkout, notification and support services. The separate admin, staff chat, reviews and vouch pages remain standalone. Keep all existing URLs and Preview isolation. No database migration is needed.
+
+Local verification passed the static export, unit tests and both isolated browser suites. Added order search, wishlist removal and Digital Goods description regressions. Hosted inventory Preview disables general customer authentication. Test real customer sessions separately on an authorized Auth sandbox before release.
 
 Use only the isolated Auth sandbox. Apply sandbox/staff-mfa.sql once after the inventory lab migrations. Inventory access requires a temporary inventory_lab.staff membership plus a verified TOTP session. Never grant marketplace admin roles for a lab test. Use the branch-only INVENTORY_LAB_ACCESS setting and do not share credentials. The original inventory admin Preview cannot complete MFA. Use this new Preview for staff tests. Run tests/integration-mfa.sql on a fresh disposable PostgreSQL cluster only. The lab uses simulated payments and 45-second holds. It does not apply the full marketplace migrations to the shared database.

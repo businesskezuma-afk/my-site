@@ -1,3 +1,6 @@
+window.shopServices = {Activity, Stock, Support}
+function publishView(name,detail){window.dispatchEvent(new CustomEvent('kez:'+name,{detail}))}
+
 const ITEMS_PER_PAGE = 20;
 let currentPage = 1;
 const NEW_DAYS = 3;
@@ -114,26 +117,9 @@ function authView(next) {
   mode = next;
   field('authForm').reset();
   const [title,subtitle,label] = modes[mode];
-  field('authTitle').textContent = title;
-  field('authSubtitle').textContent = storeConfigured ? subtitle : subtitle+' Preview only. Test database disconnected.';
-  for (const [group,id,visible] of [
-    ['nameGroup','authName',mode==='register'],['emailGroup','authEmail',mode!=='reset'],
-    ['passwordGroup','authPassword',mode!=='forgot'],
-    ['confirmGroup','authConfirm',mode==='register'||mode==='reset']
-  ]) {
-    field(group).hidden = !visible;
-    field(group).style.display = visible ? 'block':'none';
-    field(id).required = visible;
-    field(id).disabled = !visible;
-  }
-  field('authPassword').maxLength=mode==='login'?1024:128;
-  field('authPassword').minLength = mode==='login'?1:12;
-  field('authPassword').autocomplete = mode==='login'?'current-password':'new-password';
-  field('forgotPasswordLinkRow').style.display = mode==='login'?'block':'none';
-  field('authToggleText').textContent = mode==='login'?'New customer?':'Already registered?';
-  field('authToggleLink').textContent = mode==='login'?'Register here':'Login here';
-  field('authSubmitBtn').textContent = label;
-  field('authSubmitBtn').disabled = !storeConfigured || busy;
+  publishView('auth',{mode,title,label,disabled:!storeConfigured||busy,
+    subtitle:storeConfigured ? subtitle : subtitle+' Preview only. Test database disconnected.'});
+  field('authSubtitle').textContent=storeConfigured ? subtitle : subtitle+' Preview only. Test database disconnected.';
   field('authModal').style.display = 'flex';
 }
 function openAuthModal(){ if(!busy) authView('login'); }
@@ -153,7 +139,8 @@ function clearCustomer(){
   Activity.clear()
   Support.resetView();
   closeDashboardModal();
-  field('userOrdersList').replaceChildren();
+  publishView('orders',{rows:[]});
+  publishView('wishlist',{products:[],count:0});
   for(const id of ['dashUserName','dashUserEmail','dashUserAvatar']) field(id).textContent='';
   field('profileConfirm').value=field('updateProfileName').value='';
   field('currentPassword').value = field('updateProfilePassword').value = '';
@@ -298,56 +285,15 @@ async function openDashboardModal() {
 function closeDashboardModal() { document.getElementById('dashboardModal').style.display = 'none'; }
 
 function switchDashTab(tab) {
-  const tabOrders = document.getElementById('dashTabOrders');
-  const tabWishlist = document.getElementById('dashTabWishlist');
-  const tabProfile = document.getElementById('dashTabProfile');
-
-  const btnOrders = document.getElementById('tabBtnOrders');
-  const btnWishlist = document.getElementById('tabBtnWishlist');
-  const btnProfile = document.getElementById('tabBtnProfile');
-
-  tabOrders.style.display = 'none';
-  tabWishlist.style.display = 'none';
-  tabProfile.style.display = 'none';
-
-  btnOrders.classList.remove('active');
-  btnWishlist.classList.remove('active');
-  btnProfile.classList.remove('active');
-
-  field('dashTabInbox').style.display=tab==='inbox'?'block':'none'
-  field('tabBtnInbox').classList.toggle('active',tab==='inbox')
-  if(tab==='inbox'){Activity.inbox();return}
-  if (tab === 'orders') {
-    tabOrders.style.display = 'block';
-    btnOrders.classList.add('active');
-    loadUserOrders();
-  } else if (tab === 'wishlist') {
-    tabWishlist.style.display = 'block';
-    btnWishlist.classList.add('active');
-    loadUserWishlistDetails();
-  } else {
-    tabProfile.style.display = 'block';
-    btnProfile.classList.add('active');
-  }
+  publishView('tab',tab)
+  if(tab==='inbox')Activity.inbox()
+  if(tab==='orders')loadUserOrders()
+  if(tab==='wishlist')loadUserWishlistDetails()
 }
 
 function loadUserWishlistDetails() {
-  const container = document.getElementById('userWishlistList');
-  const countEl = document.getElementById('wishlistCountDash');
-  if(countEl) countEl.textContent = wishlist.length;
-
-  if(wishlist.length === 0) {
-    container.innerHTML = `<div style="text-align: center; color: var(--muted); padding: 25px; font-size: 11px;">You have no saved wishlist items yet. Click the heart (❤️) icon on any account card to add them here!</div>`;
-    return;
-  }
-
-  const savedAccounts = accounts.filter(a => wishlist.includes(a.id));
-  if(savedAccounts.length === 0) {
-    container.innerHTML = `<div style="text-align: center; color: var(--muted); padding: 25px; font-size: 11px;">Your saved wishlist items might have been sold or are no longer available.</div>`;
-    return;
-  }
-
-  container.innerHTML = savedAccounts.map(acc => {
+  field('wishlistCountDash').textContent=wishlist.length
+  const products = accounts.filter(a=>wishlist.includes(a.id)).map(acc=>{
     const game = normalizeGame(acc.game);
     let detailsText = "";
     if(game === "steal an egg"){
@@ -362,25 +308,9 @@ function loadUserWishlistDetails() {
       detailsText = `Platform: ${acc.dgPlatform || 'N/A'} | Info: ${acc.account || 'N/A'}`;
     }
 
-    const imgThumb = acc.image_url ? `<img src="${escapeHTML(acc.image_url)}" style="width: 45px; height: 45px; border-radius: 8px; object-fit: cover; flex-shrink: 0; border: 1px solid var(--border);">` : '';
-
-    return `
-      <div class="chat-order-card" style="display: flex; justify-content: space-between; align-items: center; margin: 0; gap: 10px;">
-        <div style="display: flex; align-items: center; gap: 10px; overflow: hidden;">
-          ${imgThumb}
-          <div>
-            <div class="chat-order-title">${escapeHTML(acc.game)} (ID: ${escapeHTML(acc.id)})</div>
-            <div style="font-size: 10px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;">${escapeHTML(detailsText)}</div>
-            <div style="font-size: 11px; color: var(--green-light); font-weight: bold; margin-top: 2px;">${escapeHTML(formatPrice(acc.price))} ${Stock.badge(acc)}</div>
-          </div>
-        </div>
-        <div style="display: flex; gap: 6px; flex-shrink: 0;">
-          <button class="buy-btn" style="padding: 6px 12px; font-size: 10px;" data-value="${escapeHTML(acc.id)}" ${Stock.can(acc)?'':'disabled'} onclick="closeDashboardModal(); openCheckoutModal(this.dataset.value)">Buy</button>
-          <button class="buy-btn" style="padding: 6px 10px; font-size: 10px; background: #ff5f56; color: #fff;" data-value="${escapeHTML(acc.id)}" onclick="toggleWishlist(this.dataset.value); loadUserWishlistDetails();">Remove</button>
-        </div>
-      </div>
-    `;
-  }).join('');
+    return {...productView(acc),detailsText}
+  })
+  publishView('wishlist',{products,count:wishlist.length})
 }
 
 async function handleUpdateProfile(event) {
@@ -431,55 +361,28 @@ async function preferences(save){
   field('alertsNote').textContent=error?'Preferences unavailable. Reopen to retry.':(save?'Saved. ':'')+'Security emails are always enabled.';
 }
 
+function reportCustomerPayment(code) {
+  return supabaseClient.rpc('kez_payment',{code,action:'submitted'})
+}
+
+let orderRequest = 0
 async function loadUserOrders() {
-  const container = document.getElementById('userOrdersList');
-  container.innerHTML = `<div style="color: var(--muted); font-size: 11px; text-align: center; padding: 20px;"><span class="spinner"></span> Loading orders...</div>`;
-
-  if (!currentUser) {
-    container.innerHTML = `<div style="color: var(--muted); font-size: 11px; text-align: center; padding: 20px;">Please log in to view your purchase history.</div>`;
-    return;
-  }
-
-  let data;
-  const owner=currentUser.id;
+  const request = ++orderRequest
+  const owner = currentUser?.id
+  const active = () => request === orderRequest && currentUser?.id === owner
+  const notice = message => publishView('orders',{message,rows:[]})
+  if (!owner) return notice('Please log in to view your purchase history.')
+  notice('Loading orders...')
   try {
-    data = await Support.call({op:'history'});
-    if(currentUser?.id!==owner)return;
-    if(!Array.isArray(data))throw Error('Order history unavailable.')
-    Activity.counts(data)
+    const rows = await Support.call({op:'history'})
+    if (!active())return
+    if (!Array.isArray(rows))throw Error('Order history unavailable.')
+    Activity.counts(rows)
+    if (!rows.length)return notice('No verified orders on this account. For older orders, contact support.')
+    publishView('orders',{rows})
+    Activity.filter()
   } catch (err) {
-    container.textContent = err.message;
-    return;
-  }
-  if (!data.length) {
-    container.textContent = 'No verified orders on this account. For older orders, contact support.';
-    return;
-  }
-
-  container.innerHTML = data.map(o => `
-    <div class="chat-order-card" style="margin: 0;">
-      <div class="chat-order-header">
-        <span class="chat-order-title">${escapeHTML(o.game)}</span>
-        <span class="chat-order-code">${escapeHTML(o.order_id)}</span>
-      </div>
-      <div class="chat-order-row"><span class="chat-order-label">Item ID:</span> <span class="chat-order-val">${escapeHTML(o.item_id)}</span></div>
-      <div class="chat-order-row"><span class="chat-order-label">Price:</span> <span class="chat-order-val" style="color:var(--green-light);">${escapeHTML(o.price)}</span></div>
-      <div class="chat-order-row"><span class="chat-order-label">Payment:</span> <span class="chat-order-val">${escapeHTML(o.payment_method)}</span></div>
-      <div class="chat-order-row"><span class="chat-order-label">Status:</span> <span class="chat-order-val" style="color:${o.status === 'Completed' ? '#00e676' : '#ffbd2e'};">${escapeHTML(o.status)}</span></div>
-    </div>
-  `).join('');
-  Activity.filter();
-  for(const [i,card] of Array.from(container.children).entries()){
-    Stock.history(card,data[i]);Activity.order(card,data[i]);if(data[i].payment||data[i].status!=='Processing'||data[i].inventory_state&&(data[i].inventory_state!=='held'||Date.parse(data[i].reserved_until)<=Date.now()))continue;
-    const btn=document.createElement('button');
-    btn.className='buy-btn';btn.textContent='Report payment submitted';
-    btn.onclick=async()=>{
-      if(!confirm('Have you sent payment? Staff will verify it separately.'))return;
-      btn.disabled=true;
-      const {error}=await supabaseClient.rpc('kez_payment',{code:data[i].order_id,action:'submitted'});
-      btn.textContent=error?'Already reported or unavailable':'Submitted for verification';
-    };
-    card.append(btn);
+    if (active())notice(err.message)
   }
 }
 
@@ -601,68 +504,10 @@ function openCheckoutModal(itemId) {
   Stock.open(account);
   const previewContainer = document.getElementById("checkoutItemPreviewContent");
   const game = normalizeGame(account.game);
-  let detailsHtml = "";
-
-  if(game === "steal an egg"){
-    detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
-    detailsHtml += detailRow("Money", account.money);
-    detailsHtml += detailRow("Money/s", account.moneyPerSecond);
-    detailsHtml += detailRow("Speed", account.speed);
-  } else if(game === "steal a brainrot"){
-    detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
-    detailsHtml += detailRow("Money", account.money);
-    detailsHtml += detailRow("Steals", account.steals);
-    detailsHtml += detailRow("Rebirth", account.rebirth);
-    if(String(account.adminpanel).trim().toLowerCase() === "true") detailsHtml += detailRow("🛠️ Admin Panel", "TRUE");
-  } else if(game === "blox fruits"){
-    detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
-    detailsHtml += detailRow("Level", account.level);
-    detailsHtml += detailRow("Bounty", account.bounty);
-    detailsHtml += detailRow("Fruit", account.fruit);
-    detailsHtml += detailRow("Fighting Style", account.fightingStyle);
-    detailsHtml += detailRow("Race", account.race);
-  } else if(game === "minecraft"){
-    detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
-    detailsHtml += detailRow("Access", account.mcAccess);
-    detailsHtml += detailRow("Platform", account.mcPlatform);
-    detailsHtml += detailRow("Rank", account.mcRank);
-    detailsHtml += detailRow("Capes / Items", account.mcCapes);
-  } else if(game === "digital goods"){
-    detailsHtml += detailRow("Platform", account.dgPlatform);
-    detailsHtml += detailRow("Inclusions", account.dgInclusions);
-    detailsHtml += detailRow("Account Info", account.account);
-  }
-
-  const imageTag = account.image_url ? `
-    <div style="margin-bottom: 12px; border-radius: 9px; overflow: hidden; height: 130px; background: var(--surface-soft);" class="clickable-thumb" data-value="${escapeHTML(account.image_url)}" onclick="openImageModal(this.dataset.value)">
-      <img src="${escapeHTML(account.image_url)}" alt="Preview" style="width: 100%; height: 100%; object-fit: cover;">
-    </div>
-  ` : "";
-
-  previewContainer.innerHTML = `
-    ${imageTag}
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-      <span class="game-badge" style="max-width: 100%;">${escapeHTML(account.game)}</span>
-      ${Stock.item(account)?Stock.badge(account):'<span class="available-badge">AVAILABLE</span>'}
-    </div>
-    <div style="font-size: 13px; font-weight: 900; color: var(--text); margin-bottom: 10px;">ID: ${escapeHTML(account.id)}</div>
-    <div class="details-box" style="margin-bottom: 0;">${detailsHtml}</div>
-  `;
-
-  const isDigital = game === "digital goods";
-  document.getElementById("checkoutModal").classList.toggle("digital-checkout", isDigital);
-  if (isDigital && !Stock.item(account) && account.product_description?.trim()) {
-    const section = document.createElement("section");
-    section.className = "product-description";
-    const title = document.createElement("h3");
-    title.textContent = "Product Description";
-    const body = document.createElement("p");
-    body.textContent = account.product_description;
-    body.tabIndex = 0;
-    section.append(title, body);
-    previewContainer.append(section);
-  }
-
+  publishView('overview',productView(account));
+  const isDigital = game === 'digital goods';
+  field('checkoutModal').classList.toggle('digital-checkout',isDigital);
+  switchCheckoutMode('onsite');
   document.getElementById("onSiteOrderForm").reset();
   document.getElementById("modeOnSite").style.display = "block";
   document.getElementById("modeFb").style.display = "none";
@@ -678,25 +523,8 @@ function closeCheckoutModal() {
 }
 
 function switchCheckoutMode(mode) {
-  const tabOnSite = document.getElementById("tabOnSite");
-  const tabFb = document.getElementById("tabFb");
-  const modeOnSite = document.getElementById("modeOnSite");
-  const modeFb = document.getElementById("modeFb");
-  const successView = document.getElementById("orderSuccessView");
-
-  successView.style.display = "none";
-
-  if (mode === 'onsite') {
-    tabOnSite.classList.add("active");
-    tabFb.classList.remove("active");
-    modeOnSite.style.display = "block";
-    modeFb.style.display = "none";
-  } else {
-    tabFb.classList.add("active");
-    tabOnSite.classList.remove("active");
-    modeFb.style.display = "block";
-    modeOnSite.style.display = "none";
-  }
+  field('orderSuccessView').style.display = 'none'
+  publishView('checkoutMode',mode)
 }
 
 function openImageModal(url) {
@@ -751,7 +579,7 @@ async function submitOnSiteOrder(event) {
 
   showToast(`Order created successfully! Code: ${uniqueOrderCode}`, '🎉');
 
-  document.getElementById("modeOnSite").style.display = "none";
+  publishView('checkoutMode','success');
   document.getElementById("successOrderCode").textContent = uniqueOrderCode;
   document.getElementById("orderSuccessView").style.display = "block";
 }
@@ -776,11 +604,6 @@ function isNewAccount(dateAdded){
   const now = new Date();
   const diffDays = (now - addedDate) / (1000 * 60 * 60 * 24);
   return diffDays >= 0 && diffDays <= NEW_DAYS;
-}
-
-function detailRow(label, value){
-  if(value === undefined || value === null || String(value).trim() === "") return "";
-  return `<div class="detail-row"><span class="detail-label">${escapeHTML(label)}</span><span class="detail-value">${escapeHTML(value)}</span></div>`;
 }
 
 function escapeHTML(value){
@@ -868,134 +691,23 @@ function matchesSmartSearch(account, query){
   return normalized.split(/\s+/).every(token => textData.includes(token));
 }
 
-function createAccountCard(account){
-  const game = normalizeGame(account.game);
-  let details = "";
-
-  if(game === "steal an egg"){
-    details += detailRow(Stock.item(account)?"Product":"Username", account.account);
-    details += detailRow("Money", account.money);
-    details += detailRow("Money/s", account.moneyPerSecond);
-    details += detailRow("Speed", account.speed);
-  } else if(game === "steal a brainrot"){
-    details += detailRow(Stock.item(account)?"Product":"Username", account.account);
-    details += detailRow("Money", account.money);
-    details += detailRow("Steals", account.steals);
-    details += detailRow("Rebirth", account.rebirth);
-    if(String(account.adminpanel).trim().toLowerCase() === "true") details += detailRow("🛠️ Admin Panel", "TRUE");
-    else if(String(account.adminpanel).trim().toLowerCase() === "false") details += detailRow("🛠️ Admin Panel", "FALSE");
-  } else if(game === "blox fruits"){
-    details += detailRow(Stock.item(account)?"Product":"Username", account.account);
-    details += detailRow("Level", account.level);
-    details += detailRow("Bounty", account.bounty);
-    details += detailRow("Fruit", account.fruit);
-    details += detailRow("Fighting Style", account.fightingStyle);
-    details += detailRow("Race", account.race);
-  } else if(game === "minecraft"){
-    details += detailRow(Stock.item(account)?"Product":"Username", account.account);
-    details += detailRow("Access", account.mcAccess);
-    details += detailRow("Platform", account.mcPlatform);
-    details += detailRow("Rank", account.mcRank);
-    details += detailRow("Capes / Items", account.mcCapes);
-  } else if(game === "digital goods"){
-    details += detailRow("Platform", account.dgPlatform);
-    details += detailRow("Inclusions", account.dgInclusions);
-    details += detailRow("Account Info", account.account);
+function productView(account){
+  const price=getPriceNumber(account.price)
+  const old=getPriceNumber(account.old_price||account.original_price)
+  return {
+    account,game:normalizeGame(account.game),item:Stock.item(account),
+    stock:Stock.status(account),available:Stock.can(account),saved:wishlist.includes(account.id),
+    recent:isNewAccount(account.date_added||account.dateAdded),price:formatPrice(old>price?price:account.price),
+    oldPrice:old>price?formatPrice(old):null,savings:old>price?formatPrice(old-price):null
   }
-
-  const isFeatured = account.featured === true || String(account.featured) === "true";
-  const featuredClass = isFeatured ? "featured" : "";
-  const featuredBadge = isFeatured ? `<span class="featured-badge">⭐ FEATURED</span>` : "";
-
-  const isWishlisted = wishlist.includes(account.id);
-  const wishlistActiveClass = isWishlisted ? "active" : "";
-  const wishlistIcon = isWishlisted ? "❤️" : "🤍";
-
-  const newBadge = isNewAccount(account.date_added || account.dateAdded) ? `<span class="account-new-badge">🆕 NEW</span>` : "";
-  const typeBadge = `<span class="type-badge">${escapeHTML(account.listing_type || 'Account')}</span>`;
-  const safeGame = escapeHTML(account.game || "Unknown Game");
-  const safeId = escapeHTML(account.id || "N/A");
-
-  const currentPriceNum = getPriceNumber(account.price);
-  const oldPriceNum = getPriceNumber(account.old_price || account.original_price);
-
-  let priceHtml = "";
-  if(oldPriceNum > currentPriceNum) {
-    const savedAmount = oldPriceNum - currentPriceNum;
-    priceHtml = `
-      <div class="price-values-wrapper">
-        <span class="old-price">${escapeHTML(formatPrice(oldPriceNum))}</span>
-        <span class="price-value">${escapeHTML(formatPrice(currentPriceNum))}</span>
-        <span class="save-badge">Save ${escapeHTML(formatPrice(savedAmount))}</span>
-      </div>
-    `;
-  } else {
-    priceHtml = `<span class="price-value">${escapeHTML(formatPrice(account.price))}</span>`;
-  }
-
-  const imageHtml = account.image_url ? `
-    <div style="margin-bottom: 12px; border-radius: 9px; overflow: hidden; height: 140px; background: var(--surface-soft);" class="clickable-thumb" data-value="${escapeHTML(account.image_url)}" onclick="openImageModal(this.dataset.value)">
-      <img src="${escapeHTML(account.image_url)}" alt="Screenshot" style="width: 100%; height: 100%; object-fit: cover;">
-    </div>
-  ` : "";
-
-  return `
-    <div class="account-card ${featuredClass}">
-      <button class="wishlist-btn ${wishlistActiveClass}" data-value="${safeId}" onclick="toggleWishlist(this.dataset.value)" title="Save to Wishlist">${wishlistIcon}</button>
-      <div class="card-content-wrapper">
-        ${imageHtml}
-        <div class="card-top">
-          <span class="game-badge">${safeGame}</span>
-          <div class="card-badges">${featuredBadge}${typeBadge}${Stock.item(account)?'':'<span class="available-badge">AVAILABLE</span>'}${newBadge}</div>
-        </div>
-        <div class="account-id-row">
-          <span class="account-id-label">ITEM / ACCOUNT ID</span>
-        </div>
-        <div class="account-id">${safeId}</div>${Stock.badge(account)}
-        <div class="details-box">${details}</div>
-        <div class="price-box">
-          <span class="price-label">PRICE</span>
-          ${priceHtml}
-        </div>
-      </div>
-      <button class="buy-btn" ${Stock.can(account)?'':'disabled'} data-value="${safeId}" onclick="openCheckoutModal(this.dataset.value)">View details & checkout →</button>
-    </div>
-  `;
 }
 
 function renderAccounts(){
-  const grid = document.getElementById("accountGrid");
-  const paginationContainer = document.getElementById("paginationContainer");
-
-  grid.innerHTML = "";
-  if(currentFilteredAccounts.length === 0){
-    paginationContainer.style.display = "none";
-    grid.innerHTML = `<div class="empty-state"><div class="empty-state-title">No listings found</div></div>`;
-    return;
-  }
-
-  const sortedList = sortAccounts(currentFilteredAccounts);
-  const totalPages = Math.ceil(sortedList.length / ITEMS_PER_PAGE);
-  if (currentPage > totalPages) currentPage = totalPages || 1;
-
-  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-  const visibleList = sortedList.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-
-  grid.innerHTML = visibleList.map(createAccountCard).join("");
-
-  if(totalPages > 1){
-    paginationContainer.style.display = "flex";
-    let html = `<button class="page-btn" onclick="changePage(1)" ${currentPage === 1 ? 'disabled' : ''}>First</button>`;
-    for(let i = 1; i <= totalPages; i++) {
-      if(i === 1 || i === totalPages || (i >= currentPage - 1 && i <= currentPage + 1)) {
-        html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`;
-      }
-    }
-    html += `<button class="page-btn" onclick="changePage(${totalPages})" ${currentPage === totalPages ? 'disabled' : ''}>Last</button>`;
-    paginationContainer.innerHTML = html;
-  } else {
-    paginationContainer.style.display = "none";
-  }
+  const sorted=sortAccounts(currentFilteredAccounts)
+  const total=Math.ceil(sorted.length/ITEMS_PER_PAGE)
+  currentPage=Math.min(currentPage,total||1)
+  const start=(currentPage-1)*ITEMS_PER_PAGE
+  publishView('catalog',{page:currentPage,total,products:sorted.slice(start,start+ITEMS_PER_PAGE).map(productView)})
 }
 
 function changePage(page) {
