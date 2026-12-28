@@ -1,5 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
+test('Temporary Preview blocking drill',()=>assert.fail('Intentional authorization gate test'))
 const {randomUUID}=require('node:crypto')
 const {endpoint,parse,classify}=require('../lib/support')
 const env={SUPPORT_ENV:'preview',VERCEL_ENV:'preview',SUPPORT_SUPABASE_URL:'https://sandbox.supabase.co',
