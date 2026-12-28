@@ -4,7 +4,9 @@ const Support = (() => {
   let generation=0
   let ready, channel, topic, timer, active, refreshTimer, pending, busy=false, reading=false, dirty=false
   const offline = !liveStore && !window.kezSandbox && !window.labSupport
-  const outage=window.labSupport===true && !liveStore && $('chatInputMsg') && location.search==='?chatTest=reconnect'
+  const retryTest=window.labSupport===true && !liveStore && $('chatInputMsg') && location.search==='?chatTest=retry'
+  const outage=retryTest || (window.labSupport===true && !liveStore && $('chatInputMsg') && location.search==='?chatTest=reconnect')
+  let dropAck=retryTest,originalRequest,sendAttempts=0,retryStatus='Drop first confirmation'
   let link='Online',socket,attempts=0,polls=0,misses=0,lastChange='none'
   // Only the opt-in guest client uses this transport. The SDK owns all reconnects.
   const transport=outage ? class extends WebSocket {
@@ -23,6 +25,7 @@ const Support = (() => {
   let broadcasts=0, subscription='waiting', delivered=0
   function report(){
     if(outage)$('chatHeaderTitle').textContent=link+' · '+subscription+' · sockets '+attempts+' · polls '+polls+' · failed '+misses+' · last '+lastChange
+    if(retryTest)$('chatHeaderTitle').textContent=link+' · sends '+sendAttempts+' · '+retryStatus
     if(probe)$('chatHeaderTitle').textContent='Polling off · '+subscription+' · events '+broadcasts+' · updates '+delivered
   }
   const note = $('supportNotice')
@@ -57,8 +60,23 @@ const Support = (() => {
     }
     let res
     try{
+      if(retryTest&&data.op==='send'){
+        if(originalRequest)retryStatus=data.request===originalRequest?'Same request ID':'Different request ID'
+        originalRequest ||= data.request
+        sendAttempts++
+        report()
+      }
       res=await fetch('/api/support',{method:'POST',credentials:'same-origin',headers,
         body:JSON.stringify(data),signal:AbortSignal.timeout(26000)})
+      // Simulate losing the response after a successful server write.
+      if(dropAck&&data.op==='send'&&res.ok){
+        dropAck=false
+        retryStatus='Confirmation lost'
+        link='Offline'
+        socket?.close()
+        report()
+        throw Error('Simulated lost acknowledgement')
+      }
     }catch{throw Error('Connection interrupted. Please retry.')}
     if(!res.ok){
       if(res.status===401)ready=null
@@ -148,6 +166,7 @@ const Support = (() => {
       await call(pending)
       if(text)input.value=''
       pending=null
+      if(retryTest&&op==='send'){retryStatus+=' · confirmed';report();originalRequest=undefined}
       note.textContent=''
     }catch(e){note.textContent=e.message;$('supportRetry').hidden=false}
     finally{
