@@ -1,8 +1,10 @@
+import { useServices } from '../Runtime'
 import { useStoreView } from '../useStoreView'
 
 const action = { padding:'6px 10px', fontSize:10, position:'relative', zIndex:10 }
 
 function Listing({item,lab}) {
+  const services=useServices()
   const {id,status} = item
   const quantity = String(item.listing_type).toLowerCase()==='item'
   const tone = status==='Sold'?'sold':status==='Hidden'?'hidden':'available'
@@ -13,12 +15,12 @@ function Listing({item,lab}) {
     <td>₱{item.price}{!!item.old_price && <><br/><s style={{color:'var(--muted)',fontSize:10}}>₱{item.old_price}</s></>}</td>
     <td><span className={'status-badge status-'+tone}>{status}</span></td>
     <td>
-      <button type="button" className="btn edit-listing" style={action} onClick={()=>window.editItem(item)}>Edit</button>{' '}
+      <button type="button" className="btn edit-listing" style={action} onClick={()=>services.editItem(item)}>Edit</button>{' '}
       <button className="btn" hidden={quantity} style={action} data-id={id} data-state={status}
-        onClick={()=>window.toggleStatus(String(id),status)}>{status==='Available'?'Mark Sold':'Mark Available'}</button>{' '}
+        onClick={()=>services.toggleStatus(String(id),status)}>{status==='Available'?'Mark Sold':'Mark Available'}</button>{' '}
       <button className="btn" style={{...action,color:'#ffbd2e',borderColor:'rgba(255,189,46,0.3)'}} data-id={id} data-state={status}
-        onClick={()=>window.toggleHideItem(String(id),status)}>{status==='Hidden'?'Unhide':'Hide'}</button>{' '}
-      <button className="btn danger" hidden={quantity} style={action} data-id={id} onClick={()=>window.deleteItem(String(id))}>Delete</button>
+        onClick={()=>services.toggleHideItem(String(id),status)}>{status==='Hidden'?'Unhide':'Hide'}</button>{' '}
+      <button className="btn danger" hidden={quantity} style={action} data-id={id} onClick={()=>services.deleteItem(String(id))}>Delete</button>
     </td>
   </tr>
 }

@@ -130,10 +130,10 @@ test('private context never sent to client, classification failure requests hand
 })
 test('frontend has no server secrets or chat HTML sinks',()=>{
   const fs=require('fs')
-  for(const f of fs.readdirSync('.').filter(x=>/\.(js|html)$/.test(x))){
+  for(const f of fs.readdirSync('app',{recursive:true}).filter(x=>/\.jsx?$/.test(x)).map(x=>'app/'+x)){
     const s=fs.readFileSync(f,'utf8')
     assert.doesNotMatch(s,/OPENAI_API_KEY|SUPABASE_SERVICE_ROLE_KEY|sb_secret_/)
-    if(f==='support-client.js'||f==='admin-chat.html')assert.doesNotMatch(s,/innerHTML|insertAdjacentHTML/)
+    if(f.endsWith('support-client.js')||f.endsWith('StaffChat.jsx'))assert.doesNotMatch(s,/innerHTML|insertAdjacentHTML/)
     for(const m of s.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(m[1])
   }
 })

@@ -1,3 +1,4 @@
+import LatestReviews from './LatestReviews'
 import { Catalog } from './Catalog'
 
 export default function Listings() {
@@ -43,9 +44,7 @@ export default function Listings() {
         <a href="vouch.html" className="write-vouch-btn">✍️ WRITE A VOUCH</a>
       </div>
     </div>
-    <div id="vouchesGrid" className="vouches-grid">
-      <div style={{color:'var(--muted)',fontSize:11,display:'flex',alignItems:'center',gap:8}}><span className="spinner"></span> Loading vouches...</div>
-    </div>
+    <LatestReviews/>
   </div>
 
   <div className="important-box" id="support">

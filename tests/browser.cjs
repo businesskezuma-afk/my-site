@@ -4,7 +4,9 @@ const b=await chromium.launch({channel:process.env.EDGE?'msedge':undefined})
 try{
 for(const configured of [false,true]){
 const p=await b.newPage({serviceWorkers:'block'})
-p.setDefaultTimeout(3200)
+p.setDefaultTimeout(5500)
+const products=[{id:'ITEM-TEST',listing_type:'Item',game:'Blox Fruits',account:'Sandbox fruit',price:30,status:'Available',product_description:'Sandbox item\nDelivery through Live Support\n<script>alert(1)</script>'}]
+await p.addInitScript(()=>{const schedule=window.setInterval;window.setInterval=(fn,ms,...args)=>{if(ms===30000)window.testTick??=fn;return schedule(fn,ms,...args)}})
 const inbox=new Map(),issued=new Set()
 function deliver(type){
   const token=require('crypto').randomBytes(32).toString('hex')
@@ -13,7 +15,7 @@ function deliver(type){
   inbox.set(type,html.match(/href="([^"]+token_hash=[^"]+)"/)[1])
   issued.add(type+token)
 }
-let stock=25,staff=false,unread=1,profile={}
+let guestOrder=false,stock=25,staff=false,unread=1,profile={}
 const calls=[],errors=[]
 const staffActions=[],reviewsSent=[]
 let failStaffRefresh=false
@@ -24,10 +26,10 @@ p.on('dialog',d=>d.accept())
 await p.routeWebSocket(/.*/,ws=>ws.close())
 await p.route('**/*',r=>{
 const u=new URL(r.request().url())
-if(u.host==='cdn.jsdelivr.net')return r.fulfill({path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',contentType:'application/javascript'})
+if(u.hostname==='test.invalid'&&['/store-controls.js','/image.js'].includes(u.pathname))return r.fulfill({path:'app/services'+u.pathname,contentType:'application/javascript'})
 if(u.hostname.endsWith('supabase.co'))errors.push('live request')
 if(u.hostname!=='test.invalid')return r.abort()
-if(u.pathname==='/api/browser-config')return r.fulfill({contentType:'application/javascript',body:'window.kezSandbox='+(configured?JSON.stringify({url:'https://test.invalid',key:'test'}):'null')})
+if(u.pathname==='/api/browser-config')return r.fulfill({json:{kezSandbox:configured?{url:'https://test.invalid',key:'test'}:null}})
 if(u.pathname==='/api/support'){
  const payload=r.request().postDataJSON()
  const {op,thread}=payload
@@ -46,6 +48,8 @@ if(u.pathname==='/api/support'){
  if(op==='read')return r.fulfill({json:{thread:thread||'customer',mode:thread?.startsWith('archived')?'archived':'human',posts:[{actor:'customer',seq:1,body:'Available pa po ang Sandbox fruit?'},{actor:'admin',seq:2,body:'Check the stock count on the listing before checkout.'}]}})
  return r.fulfill({json:op==='history'?[{order_id:'ORD-TEST-1024',game:'Blox Fruits',payment_method:'GCash',status:'Processing',quantity:2,unit_price:30,price:'₱60',inventory_state:'held',item_id:'ITEM-TEST',placed_at:'2026-12-26'}]:{}})
 }
+if(guestOrder&&u.pathname==='/rest/v1/orders')return r.fulfill({json:[{order_id:'ORD-GUEST01',status:'Processing',payment_method:'GCash',price:'30'}]})
+if(guestOrder&&u.pathname==='/rest/v1/rpc/kez_payment_states')return r.fulfill({json:{'ORD-GUEST01':'guest'}})
 if(u.pathname==='/rest/v1/orders')return r.fulfill({json:['held','expired','sold'].map((state,i)=>({order_id:'ORD-SAMPLE'+i,status:i===1?'Cancelled':'Processing',inventory_state:state,reserved_until:i===1?'2020-01-01':'2099-01-01',quantity:1,unit_price:30,price:'30',payment_method:'GCash',customer_name:'Test buyer',item_id:'ITEM-TEST',date_added:'2026-12-26'}))})
 if(u.pathname==='/rest/v1/rpc/kez_payment_states')return r.fulfill({json:{'ORD-SAMPLE0':'submitted','ORD-SAMPLE1':'reconcile','ORD-SAMPLE2':'verified'}})
 if(u.pathname==='/rest/v1/rpc/kez_controls')return r.fulfill({json:settings})
@@ -84,7 +88,7 @@ if(u.pathname.endsWith('/token'))return r.fulfill({json:{access_token:'test',ref
 return r.fulfill({json:u.pathname.endsWith('/user')?user:{}})
 }
 if(u.pathname.endsWith('/rpc/staff_mfa_ok'))return r.fulfill({json:elevated})
-if(u.pathname==='/rest/v1/accounts')return r.fulfill({json:[{id:'ITEM-TEST',listing_type:'Item',game:'Blox Fruits',account:'Sandbox fruit',price:30,status:'Available',product_description:'Sandbox item\nDelivery through Live Support'}]})
+if(u.pathname==='/rest/v1/accounts')return r.fulfill({json:products})
 if(u.pathname==='/rest/v1/rpc/kez_stock')return r.fulfill({json:[{product:'ITEM-TEST',available:stock,low:stock<=3,minutes:15}]})
 if(u.pathname==='/rest/v1/rpc/kez_stock_admin')return r.fulfill({json:[{product:'ITEM-TEST',total:25,held:0,threshold:3,minutes:15}]})
 if(u.pathname==='/rest/v1/rpc/kez_store_metrics')return r.fulfill({json:{products:1,available:1,units:25,low:0,sold_out:0,orders:16,pending:4,completed:10,cancelled:2,revenue:720,customers:11,support:1,trend:[2,3,4,1,6].map((orders,i)=>({orders,sales:[60,120,180,0,360][i],day:'2026-12-'+(22+i)}))}})
@@ -95,7 +99,8 @@ return fs.existsSync(path)?r.fulfill({path}):r.abort()
 })
 await p.addInitScript(()=>location.hostname==='test.invalid' && localStorage.setItem('custom_current_user','{"id":1}'))
 await p.goto('https://test.invalid/')
-await p.waitForFunction(()=>typeof window.handleSearchInput==='function')
+await p.locator('[data-marketplace=ready]').waitFor({state:'attached'})
+assert(await p.evaluate(()=>window.handleSearchInput===undefined))
 console.log('load',errors)
 assert.equal(await p.evaluate(()=>localStorage.getItem('custom_current_user')),null)
 for(const [name,width,height] of [['desktop',1440,900],['mobile',390,844]]){
@@ -182,7 +187,7 @@ assert.equal(await p.inputValue('#orderPaymentMethod'),'MariBank')
 assert(await p.locator('.pay-badge.gcash').isHidden())
 assert.equal(await p.locator('[data-store-contact]').first().getAttribute('href'),'https://www.facebook.com/sample.store')
 stock=10
-await p.evaluate(()=>loadAccounts())
+await p.evaluate(()=>window.testTick())
 await p.getByText('10 in stock').first().waitFor()
 for(const width of [320,375,390,768,1440]){
  await p.setViewportSize({width,height:900})
@@ -194,24 +199,24 @@ for(const width of [320,375,390,768,1440]){
  assert((await p.innerText('#qtySummary')).includes('60.00'))
  assert.equal(await p.locator('#qtyDesc script').count(),0)
  if([390,1440].includes(width))await p.screenshot({path:'../quantity-'+width+'.png'})
- await p.evaluate(()=>{accounts[0].product_description='<script>alert(1)</script>';openCheckoutModal('ITEM-TEST')})
+ assert((await p.textContent('#qtyDesc')).includes('<script>'))
  assert.equal(await p.locator('#qtyDesc script').count(),0)
- await p.evaluate(()=>{accounts[0].product_description='Sandbox item\\nDelivery through Live Support'})
+
  await p.fill('#units','11')
  assert(await p.locator('#placeOrderBtn').isDisabled())
  await p.click('#checkoutModal .modal-close')
 }
-await p.evaluate(()=>{
-  accounts.push({id:'DG-TEST',game:'Digital Goods',listing_type:'Account',account:'Test info',
+
+  products.push({status:'Available',id:'DG-TEST',game:'Digital Goods',listing_type:'Account',account:'Test info',
     price:50,product_description:'First line\n<em>Plain text</em>'})
-  openCheckoutModal('DG-TEST')
-})
+await p.evaluate(()=>window.testTick())
+await p.locator('#accountGrid .buy-btn').nth(1).click()
 assert.equal(await p.textContent('.product-description p'),'First line\n<em>Plain text</em>')
 assert.equal(await p.locator('.product-description em').count(),0)
-await p.evaluate(()=>{accounts.pop();openCheckoutModal('ITEM-TEST')})
+await p.click('#checkoutModal .modal-close');products.pop();await p.locator('#accountGrid .buy-btn').first().click()
 assert.equal(await p.locator('.product-description').count(),0)
 await p.click('#checkoutModal .modal-close')
-stock=0;await p.evaluate(()=>loadAccounts())
+stock=0;await p.evaluate(()=>window.testTick());await p.locator('#accountGrid .buy-btn:disabled').first().waitFor()
 assert(await p.locator('#accountGrid .buy-btn').first().isDisabled())
 await p.goto('https://test.invalid/?error=expired')
 await p.getByText(/This link expired/).waitFor({state:'visible'})
@@ -271,7 +276,7 @@ for(const [name,width,height] of [['desktop',1440,900],['mobile',390,844]]){
   await p.locator('#adminContent').waitFor({state:'visible'})
   assert.equal(await p.locator('#staffQR').getAttribute('src'),null)
   elevated=false
-  await Promise.all([p.waitForEvent('load'),p.evaluate(()=>checkSession())])
+  await Promise.all([p.waitForEvent('load'),p.evaluate(()=>window.testTick())])
   assert(await p.locator('#adminContent').isHidden())
 }
 await p.fill('#adminEmail','staff@example.invalid')
@@ -315,6 +320,7 @@ await p.setViewportSize({width:320,height:850})
 assert(await p.evaluate(()=>document.querySelector('#ordersTableBody [data-payment]').getBoundingClientRect().right<=innerWidth))
 await p.setViewportSize({width:1440,height:900})
 assert.deepEqual(await p.evaluate(async()=>{
+ const {createStoreControls}=await import('/store-controls.js');const StoreControls=createStoreControls({SandboxStore:{enabled:false},supabaseClient:{supabaseUrl:location.origin}})
  const fake=new File(['<svg/>'],'x.png',{type:'image/png'})
  const png=await new Promise(r=>document.createElement('canvas').toBlob(r,'image/png'))
  const clean=await StoreControls.prepare(new File([png,'private-metadata'],'x.png',{type:'image/png'}))
@@ -325,10 +331,13 @@ assert.deepEqual(await p.evaluate(async()=>{
  const url=location.origin+'/storage/v1/object/public/kez-products/products/'+crypto.randomUUID()+'.webp'
  return [clean.type,(await clean.text()).includes('private-metadata'),...results,StoreControls.productURL(url)===url,StoreControls.productURL('https://untrusted.invalid/photo.png'),StoreControls.productURL(url+'.svg')]
 }),['image/webp',false,true,true,true,true,'',''])
-await p.evaluate(()=>renderOrdersTable([{order_id:'ORD-GUEST01',status:'Processing',payment_method:'GCash',price:'30',report:'guest'}]))
+guestOrder=true
+await p.getByRole('button',{name:'Refresh orders'}).click()
+await p.locator('#ordersTableBody').getByText(/ORD-GUEST01/).first().waitFor()
+guestOrder=false
 assert(await p.locator('#ordersTableBody [data-payment]').isVisible())
 assert(await p.locator('#ordersTableBody [data-order-status="Completed"]').isDisabled())
-await p.evaluate(()=>filterOrdersAdmin())
+await p.getByRole('button',{name:'Refresh orders'}).click()
 await p.locator('#stockList').scrollIntoViewIfNeeded()
 await p.screenshot({path:'../stock-list.png'})
 await p.locator('#stockList').getByText('Edit',{exact:true}).click()

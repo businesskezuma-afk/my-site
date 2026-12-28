@@ -1,5 +1,6 @@
 'use client'
 
+import { useServices } from '../Runtime'
 import {useContext,useEffect,useRef,useState} from 'react'
 import {Ready} from '../Runtime'
 
@@ -43,11 +44,12 @@ function Queue({threads,active,select,busy}) {
 }
 
 function Inbox() {
-  const probe=window.labSupport===true && location.search==='?chatTest=realtime'
+  const services=useServices()
+  const probe=services.labSupport===true && location.search==='?chatTest=realtime'
   const [subscription,setSubscription]=useState('connecting')
   const [events,setEvents]=useState(0)
   const [updates,setUpdates]=useState(0)
-  const network=window.staffChat.network
+  const network=services.staffChat.network
   const [link,setLink]=useState('Online')
   const [polls,setPolls]=useState(0)
   const [failures,setFailures]=useState(0)
@@ -72,7 +74,7 @@ function Inbox() {
       if(reading){dirty=true;if(broadcast===true||!queuedEvent)queuedEvent=broadcast;return}
       reading=true
       try {
-        const list=await window.staffChat.call({op:'list',staff:true})
+        const list=await services.staffChat.call({op:'list',staff:true})
         if(disposed)return
         setThreads(list)
         if(active && !list.some(t=>t.id===active)){
@@ -82,7 +84,7 @@ function Inbox() {
           pending.current=null
           setSendError('')
         } else if(active){
-          const data=await window.staffChat.call({op:'read',staff:true,thread:active})
+          const data=await services.staffChat.call({op:'read',staff:true,thread:active})
           if(disposed)return
           if(data.thread!==active)throw Error('Conversation unavailable.')
           const latest=data.posts.at(-1)
@@ -107,7 +109,7 @@ function Inbox() {
 
   useEffect(()=>{
     let timer
-    const unsubscribe=window.staffChat.watch(()=>{
+    const unsubscribe=services.staffChat.watch(()=>{
       if(probe||network)setEvents(n=>n+1)
       clearTimeout(timer)
       timer=setTimeout(()=>refresh.current(true),350)
@@ -143,14 +145,14 @@ function Inbox() {
     try {
       // A failed refresh clears the snapshot. Revalidate before replaying the exact action.
       if(retry&&!writable){
-        const current=await window.staffChat.call({op:'read',staff:true,thread:action.thread})
+        const current=await services.staffChat.call({op:'read',staff:true,thread:action.thread})
         if(pending.current!==action)return
         if(current.thread!==action.thread||!['ai','human'].includes(current.mode))
           throw Error('Conversation unavailable.')
         setSnapshot(current)
         setReadError('')
       }
-      await window.staffChat.call(action)
+      await services.staffChat.call(action)
       if(text)setDraft('')
       if(op==='archive')setSnapshot(null)
       pending.current=null
@@ -196,13 +198,14 @@ function Inbox() {
 }
 
 export default function StaffChat() {
+  const services=useServices()
   const ready=useContext(Ready)
   const [authorized,setAuthorized]=useState(false)
   useEffect(()=>{
     if(!ready)return
     let current=true
     async function check(){
-      const allowed=await window.staffChat.authorized()
+      const allowed=await services.staffChat.authorized()
       if(!current)return
       setAuthorized(allowed)
       if(!allowed)location.replace('admin.html')

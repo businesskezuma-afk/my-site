@@ -18,7 +18,8 @@ test('security Preview blocks failing or missing tests and skips unrelated build
     assert.ifError(result.error)
     return result.status
   }
-  writeFileSync(join(cwd, 'index.html'), 'fixture')
+  writeFileSync(join(cwd, 'fixture.css'), 'fixture')
+  writeFileSync(join(cwd, 'legacy.js'), 'fixture')
   writeFileSync(join(cwd, '.env'), 'fixture')
   assert.equal(run(), 1)
   assert.equal(run('preview', 'feature/security-inventory-integration'), 1)
@@ -29,7 +30,7 @@ test('security Preview blocks failing or missing tests and skips unrelated build
   assert.equal(existsSync(join(cwd, 'public')), false)
   writeFileSync(suite, "require('node:test')('fixture', () => {})")
   assert.equal(run(), 0)
-  assert.deepEqual(readdirSync(join(cwd, 'public')), ['index.html'])
+  assert.deepEqual(readdirSync(join(cwd, 'public')), ['fixture.css'])
   writeFileSync(suite, "throw Error('should not run')")
   assert.equal(run('preview', 'development'), 0)
   assert.equal(run('production', 'main'), 0)

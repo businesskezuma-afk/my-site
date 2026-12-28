@@ -1,4 +1,4 @@
-const Inventory=(()=>{
+export function createInventory(services){
  const el=id=>document.getElementById(id)
  let balances=new Map(),products=[],expected=null
  const isItem=()=>el('itemType').value==='Item'
@@ -6,8 +6,8 @@ const Inventory=(()=>{
    const b=balances.get(String(item?.id))
    expected=b?.total??null
    el('stockCount').value=b?.total??''
-   el('stockWarning').value=b?.threshold??StoreControls.defaults.warning
-   el('stockTTL').value=b?.minutes??StoreControls.defaults.minutes
+   el('stockWarning').value=b?.threshold??services.StoreControls.defaults.warning
+   el('stockTTL').value=b?.minutes??services.StoreControls.defaults.minutes
    el('stockReason').value=''
    el('stockActive').checked=!item||item.status==='Available'
    el('stockDesc').value=item?.product_description||''
@@ -26,7 +26,7 @@ const Inventory=(()=>{
    if(editing&&p!==editing)throw Error('Keep the original product ID.')
    listing.status=el('stockActive').checked?'Available':'Hidden'
    listing.product_description=el('stockDesc').value.trim()||null
-   const {error}=await supabaseClient.rpc('kez_save_item',{listing,editing:!!editing,
+   const {error}=await services.supabaseClient.rpc('kez_save_item',{listing,editing:!!editing,
      desired:el('stockCount').valueAsNumber,warning:el('stockWarning').valueAsNumber,
      ttl:el('stockTTL').valueAsNumber,expected,reason:el('stockReason').value})
    if(error)throw error
@@ -40,7 +40,7 @@ const Inventory=(()=>{
    return n
  }
  async function history(p){
-   const {data,error}=await supabaseClient.rpc('kez_stock_admin',{p})
+   const {data,error}=await services.supabaseClient.rpc('kez_stock_admin',{p})
    if(error)throw error
    const list=el('moves');list.replaceChildren(node('h3','History · '+p))
    for(const m of data)list.append(node('p',[new Date(m.at_time).toLocaleString(),m.kind,m.units+' units',m.before_total+' → '+m.after_total,'Held '+m.before_held+' → '+m.after_held,m.code,m.reason,m.actor].filter(Boolean).join(' · ')))
@@ -52,9 +52,9 @@ const Inventory=(()=>{
    if(!/^[1-9][0-9]{0,6}$/.test(qty))return alert('Use a positive whole number.')
    const reason=prompt('Optional stock note','Restock')
    if(reason===null)return
-   const {error}=await supabaseClient.rpc('kez_stock_edit',{p,expected:b.total,desired:b.total+Number(qty),warning:b.threshold,ttl:b.minutes,reason})
+   const {error}=await services.supabaseClient.rpc('kez_stock_edit',{p,expected:b.total,desired:b.total+Number(qty),warning:b.threshold,ttl:b.minutes,reason})
    if(error)throw error
-   await loadInventoryAdmin()
+   await services.loadInventoryAdmin()
  }
  function render(){
    const list=el('stockList'),q=el('stockSearch').value.toLowerCase()
@@ -70,7 +70,7 @@ const Inventory=(()=>{
      row.append(node('strong',p+' · '+item.game+' · '+(item.account||'')),
        node('span',item.status!=='Available'?'Disabled':!b?'Initialize':!n?'Sold out':n<=b.threshold?n+' left':n+' available','kstock '+(!n?'out':n<=b.threshold?'low':'')),
        node('span',b?b.held+' held / '+b.total+' unsold':''),
-       control('Edit',()=>editItem(item)))
+       control('Edit',()=>services.editItem(item)))
      if(b)row.append(control('Restock',()=>restock(p,b)),control('History',()=>history(p)))
      list.append(row)
    }
@@ -82,7 +82,7 @@ const Inventory=(()=>{
    const games=el('stockGame'),choice=games.value
    games.replaceChildren(new Option('All games',''),...[...new Set(products.map(p=>p.game).filter(Boolean))].sort().map(g=>new Option(g,g)))
    if([...games.options].some(o=>o.value===choice))games.value=choice
-   const {data:rows,error}=await supabaseClient.rpc('kez_stock_admin',{p:null})
+   const {data:rows,error}=await services.supabaseClient.rpc('kez_stock_admin',{p:null})
    balances=new Map((rows||[]).map(b=>[b.product,b]))
    if(error){el('stockList').textContent='Inventory unavailable. Check the stock migration and staff permissions.';return}
    render()
@@ -93,10 +93,10 @@ const Inventory=(()=>{
    if(o.inventory_state==='sold'&&o.status==='Completed')target.append(control('Return stock',async()=>{
      const reason=prompt('Confirm authorized return of all units. Enter the reason.')
      if(!reason?.trim()||!confirm('Restock '+o.quantity+' units? This does not issue a payment refund.'))return
-     const {error}=await supabaseClient.rpc('kez_stock_return',{code:o.order_id,reason})
+     const {error}=await services.supabaseClient.rpc('kez_stock_return',{code:o.order_id,reason})
      if(error)throw error
-     await loadOrdersAdmin();await loadInventoryAdmin()
+     await services.loadOrdersAdmin();await services.loadInventoryAdmin()
    }))
  }
  return {load,form,toggle,render,save,isItem,order}
-})()
+}

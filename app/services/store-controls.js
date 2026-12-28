@@ -1,5 +1,6 @@
+import {prepareImage} from './image.js'
 // Only public storefront values belong here. The database enforces permissions and checkout rules.
-const StoreControls=(()=>{
+export function createStoreControls(services){
  const el=id=>document.getElementById(id)
  const defaults={warning:3,minutes:15}
  const names=['notice','contact','gcash','bank','warning','minutes']
@@ -42,13 +43,13 @@ const StoreControls=(()=>{
    const status=el('cfgStatus')
    if(status)status.textContent='Loading settings…'
    try{
-     const {data,error}=await supabaseClient.rpc('kez_controls')
+     const {data,error}=await services.supabaseClient.rpc('kez_controls')
      if(error)throw error
      render(data)
      if(status)status.textContent='Current revision '+version
    }catch{
      if(status)status.textContent='Settings unavailable. Check staff access and migration.'
-     else if(storeConfigured)el('tickerText').textContent='Unable to refresh store settings. Confirm payment details with support.'
+     else if(services.storeConfigured)el('tickerText').textContent='Unable to refresh store settings. Confirm payment details with support.'
    }
  }
  async function save(event){
@@ -63,7 +64,7 @@ const StoreControls=(()=>{
    el('storeFields').disabled=true
    status.textContent='Saving…'
    try{
-     const {data,error}=await supabaseClient.rpc('kez_save_controls',args)
+     const {data,error}=await services.supabaseClient.rpc('kez_save_controls',args)
      if(error)throw error
      render(data)
      status.textContent='Saved revision '+version
@@ -74,38 +75,18 @@ const StoreControls=(()=>{
    if(!raw)return ''
    try{
      const u=new URL(raw)
-     if(u.origin!==new URL(supabaseClient.supabaseUrl).origin||u.username||u.password||u.search||u.hash)return ''
+     if(u.origin!==new URL(services.supabaseClient.supabaseUrl).origin||u.username||u.password||u.search||u.hash)return ''
      if(!/^\/storage\/v1\/object\/public\/(images\/|kez-products\/products\/)[\w%./-]+\.(png|jpe?g|webp)$/i.test(u.pathname))return ''
      if(/%2f|%5c|%25/i.test(u.pathname))return ''
      return u.href
    }catch{return ''}
  }
- async function prepare(file){
-   if(!file.size||file.size>5242880)throw Error('Choose a nonempty image up to 5 MB.')
-   const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer())
-   const sig=String.fromCharCode(...bytes)
-   const type=sig.startsWith('\x89PNG\r\n\x1a\n')?'image/png':sig.startsWith('\xff\xd8\xff')?'image/jpeg':
-    sig.startsWith('RIFF')&&sig.slice(8)==='WEBP'?'image/webp':''
-   if(!type||type!==file.type)throw Error('Choose a genuine PNG, JPEG or WebP file.')
-   const bitmap=await createImageBitmap(file)
-   try{
-     if(bitmap.width*bitmap.height>24000000||Math.max(bitmap.width,bitmap.height)>8192)throw Error('Choose a smaller image.')
-     const scale=Math.min(1,2400/Math.max(bitmap.width,bitmap.height))
-     const canvas=document.createElement('canvas')
-     canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale))
-     const context=canvas.getContext('2d')
-     if(SandboxStore.enabled){context.fillStyle='#0a100d';context.fillRect(0,0,canvas.width,canvas.height)}
-     context.drawImage(bitmap,0,0,canvas.width,canvas.height)
-     const clean=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.9))
-     if(!clean||clean.type!=='image/webp'||clean.size>5242880)throw Error('Unable to prepare WebP within 5 MB.')
-     return clean
-   }finally{bitmap.close()}
- }
+ const prepare=file=>prepareImage(file,services.SandboxStore.enabled)
  async function upload(file){
    const clean=await prepare(file)
-   if(SandboxStore.enabled)return SandboxStore.upload(clean)
+   if(services.SandboxStore.enabled)return services.SandboxStore.upload(clean)
    const path='products/'+crypto.randomUUID()+'.webp'
-   const bucket=supabaseClient.storage.from('kez-products')
+   const bucket=services.supabaseClient.storage.from('kez-products')
    const {error}=await bucket.upload(path,clean,{contentType:'image/webp',upsert:false})
    if(error)throw Error('Product image upload failed. Check bucket and staff permissions.')
    const url=productURL(bucket.getPublicUrl(path).data.publicUrl)
@@ -113,4 +94,4 @@ const StoreControls=(()=>{
    return url
  }
  return {defaults,load,save,prepare,productURL,upload}
-})()
+}

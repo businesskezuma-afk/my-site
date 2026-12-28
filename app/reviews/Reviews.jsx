@@ -1,14 +1,15 @@
 'use client'
 
+import { useServices } from '../Runtime'
 import {useState, useEffect, useContext} from 'react'
 import {Ready} from '../Runtime'
 
 const ratings = [5,4,3,2,1]
 
-function productImage(value) {
+function productImage(value,services) {
   try {
     const url = new URL(value)
-    if(url.origin===new URL(window.reviewClient.supabaseUrl).origin &&
+    if(url.origin===new URL(services.reviewClient.supabaseUrl).origin &&
        url.pathname.startsWith('/storage/v1/object/public/images/')) return url.href
   } catch { return null }
 }
@@ -26,7 +27,8 @@ function Summary({reviews}) {
 }
 
 function Review({review:v}) {
-  const image = v.image_url && productImage(v.image_url)
+  const services=useServices()
+  const image = v.image_url && productImage(v.image_url,services)
   return <article className="reviewTile">
     <div className="kline"><strong>{v.customer_name||'Customer'}</strong>
       <span className="stars">{ratings.includes(v.rating)?'★'.repeat(v.rating):'Unrated'}</span>
@@ -40,6 +42,7 @@ function Review({review:v}) {
 }
 
 export default function Reviews() {
+  const services=useServices()
   const ready=useContext(Ready)
   const [reviews,setReviews]=useState(null)
   const [failed,setFailed]=useState(false)
@@ -51,7 +54,7 @@ export default function Reviews() {
     let current=true
     async function load(){
       try {
-        const {data,error}=await window.reviewClient.rpc(window.labSupport?'kez_lab_reviews':'kez_reviews')
+        const {data,error}=await services.reviewClient.rpc(services.labSupport?'kez_lab_reviews':'kez_reviews')
         if(error || !Array.isArray(data))throw Error()
         if(current)setReviews(data)
       } catch { if(current)setFailed(true) }

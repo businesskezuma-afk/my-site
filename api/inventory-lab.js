@@ -15,5 +15,5 @@ module.exports=(req,res)=>{
 <button id="run" class="kbtn">Run upload and checkout tests</button>
 <output id="result" aria-live="polite">Waiting for sandbox access</output>
 <img id="preview" alt="Uploaded test banner" hidden>
-<ol id="checks"></ol></main><script src="/store-controls.js"></script><script src="/inventory-lab.js"></script></html>`)
+<ol id="checks"></ol></main><script type="module" src="/inventory-lab.js"></script></html>`)
 }

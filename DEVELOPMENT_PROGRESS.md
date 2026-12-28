@@ -82,3 +82,9 @@ Node 24 build, 29 unit tests and both offline browser suites passed, including 3
 
 ### Integration Preview support
 Only the integration branch uses supabase/sandbox/support.sql with the expiring lab ticket. Never install this adapter in production. Customer chat uses guest cookies and existing support broadcasts. Staff requires inventory_lab.staff membership and MFA. Review fixtures require a Completed LAB-REVIEW order and a matching unexpired receipt tied to the synthetic chat owner. Only approved lab reviews are projected. No general store credentials or email configuration. The full marketplace review migration requires separate verification.
+
+## Next.js integration - bundled browser modules
+
+All five App Router pages load their own modules through React context. Supabase is bundled from the lockfile. The browser configuration endpoint now returns JSON. The separate diagnostic page is limited to the inventory lab branch. The integration export contains no standalone root scripts. Some form, timer and chat interactions still use DOM APIs inside the modules.
+
+Local checks passed for the export, 30 Node tests and both fixture browser suites including responsive layouts, login, MFA, checkout, stock holds, cancellation and staff controls. Hosted review is separate. No production or DNS changes.

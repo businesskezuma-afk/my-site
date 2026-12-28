@@ -1,14 +1,16 @@
 'use client'
 
+import { useServices } from './Runtime'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useStoreView } from './useStoreView'
 import { Badge } from './Catalog'
 
 function OrderTools({order}) {
+  const services=useServices()
   const slot = useRef(null)
   useLayoutEffect(() => {
     const node = slot.current
-    const {Stock, Activity} = window.shopServices
+    const {Stock, Activity} = services.shopServices
     Stock.history(node, order)
     Activity.order(node, order)
     return () => node.replaceChildren()
@@ -17,6 +19,7 @@ function OrderTools({order}) {
 }
 
 function ReportPayment({order}) {
+  const services=useServices()
   const [label,setLabel] = useState('')
   if(order.payment || order.status !== 'Processing' || (order.inventory_state &&
     (order.inventory_state !== 'held' || Date.parse(order.reserved_until) <= Date.now())))return null
@@ -24,7 +27,7 @@ function ReportPayment({order}) {
     if(label || !confirm('Have you sent payment? Staff will verify it separately.'))return
     setLabel('Submitting…')
     try {
-      const {error} = await window.reportCustomerPayment(order.order_id)
+      const {error} = await services.reportCustomerPayment(order.order_id)
       setLabel(error ? 'Already reported or unavailable' : 'Submitted for verification')
     } catch {
       setLabel('Unable to confirm. Reload orders before retrying.')
@@ -55,6 +58,7 @@ export function Orders() {
 }
 
 export function Wishlist() {
+  const services=useServices()
   const {products, count} = useStoreView('wishlist', {products:[], count:0})
   return <div id="userWishlistList" style={{maxHeight:320,overflowY:'auto',display:'flex',flexDirection:'column',gap:10}}>
     {!products.length && <div style={{textAlign:'center',color:'var(--muted)',padding:25,fontSize:11}}>
@@ -72,9 +76,9 @@ export function Wishlist() {
         </div>
         <div style={{display:'flex',gap:6,flexShrink:0}}>
           <button className="buy-btn" style={{padding:'6px 12px',fontSize:10}} disabled={!available}
-            onClick={()=>{window.closeDashboardModal();window.openCheckoutModal(a.id)}}>Buy</button>
+            onClick={()=>{services.closeDashboardModal();services.openCheckoutModal(a.id)}}>Buy</button>
           <button className="buy-btn" style={{padding:'6px 10px',fontSize:10,background:'#ff5f56',color:'#fff'}}
-            onClick={()=>{window.toggleWishlist(a.id);window.loadUserWishlistDetails()}}>Remove</button>
+            onClick={()=>{services.toggleWishlist(a.id);services.loadUserWishlistDetails()}}>Remove</button>
         </div>
       </div>)}
   </div>

@@ -1,13 +1,15 @@
 'use client'
 
 
+import { useServices } from './Runtime'
 export default function SupportWidget() {
+  const services=useServices()
   return <>
-<button className="chat-widget-btn" onClick={event => { window.shopServices.Support.toggle() }} title="Live Support">💬</button>
+<button className="chat-widget-btn" onClick={event => { services.shopServices.Support.toggle() }} title="Live Support">💬</button>
 <div id="chatPopupBox" className="chat-popup-box">
   <div className="chat-header">
     <div className="chat-header-title" id="chatHeaderTitle">💬 Live Support</div>
-    <button className="chat-close-btn" onClick={event => { window.shopServices.Support.toggle() }}>✕</button>
+    <button className="chat-close-btn" onClick={event => { services.shopServices.Support.toggle() }}>✕</button>
   </div>
   <div className="support-tools">
     <button id="askHuman">Talk to a person</button><a data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer">Facebook</a>

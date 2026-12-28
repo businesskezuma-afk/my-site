@@ -1,4 +1,6 @@
+import { useServices } from '../Runtime'
 export default function ProductEditor() {
+  const services=useServices()
   return <>
       <div className="card">
         <div className="section-title" id="formTitle">Add New Listing</div>
@@ -21,7 +23,7 @@ export default function ProductEditor() {
           <div className="form-grid">
             <div className="form-group">
               <label>Category / Game</label>
-              <select id="itemGame" className="form-control" onChange={event => { window.toggleGameFields() }} required>
+              <select id="itemGame" className="form-control" onChange={event => { services.toggleGameFields() }} required>
                 <option value="Blox Fruits">Blox Fruits</option>
                 <option value="Steal A Brainrot">Steal A Brainrot</option>
                 <option value="Steal An Egg">Steal An Egg</option>
@@ -39,16 +41,16 @@ export default function ProductEditor() {
             </div>
             <div className="form-group">
               <label>Original / Normal Price (PHP)</label>
-              <input type="number" id="itemPrice" className="form-control" placeholder="e.g. 1000" onInput={event => { window.calculateDiscountPreview() }} required />
+              <input type="number" id="itemPrice" className="form-control" placeholder="e.g. 1000" onInput={event => { services.calculateDiscountPreview() }} required />
             </div>
             <div className="form-group">
               <label>Discount Percentage (%) [e.g. 20, 30, 50]</label>
-              <input type="number" id="itemDiscountPercent" className="form-control" placeholder="Leave blank or 0 if no discount" min="0" max="100" onInput={event => { window.calculateDiscountPreview() }} />
+              <input type="number" id="itemDiscountPercent" className="form-control" placeholder="Leave blank or 0 if no discount" min="0" max="100" onInput={event => { services.calculateDiscountPreview() }} />
               <small style={{color: "var(--muted)", display: "block", marginTop: "6px"}}>Computed Discounted Price: <span id="previewDiscountedPrice" style={{color: "var(--green-light)", fontWeight: "bold"}}>₱0</span></small>
             </div>
             <div className="form-group">
               <label>Listing Type</label>
-              <select onChange={event => { window.staffControls.Inventory.toggle() }} id="itemType" className="form-control" required>
+              <select onChange={event => { services.staffControls.Inventory.toggle() }} id="itemType" className="form-control" required>
                 <option value="Account">Account</option>
                 <option value="Item">Item</option>
               </select>
@@ -132,7 +134,7 @@ export default function ProductEditor() {
 
           <div style={{display: "flex", gap: "10px", marginTop: "15px"}}>
             <button type="submit" className="btn primary" id="publishBtn">PUBLISH LISTING</button>
-            <button type="button" className="btn" id="cancelEditBtn" style={{display: "none"}} onClick={event => { window.resetForm() }}>Cancel Edit</button>
+            <button type="button" className="btn" id="cancelEditBtn" style={{display: "none"}} onClick={event => { services.resetForm() }}>Cancel Edit</button>
           </div>
         </form>
       </div>

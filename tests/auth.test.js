@@ -1,12 +1,8 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
-const vm=require('node:vm')
-
 function clientContext(){
-  const ctx=vm.createContext({location:{hostname:'preview.invalid'},window:{},sessionStorage:{},Response,URL})
-  vm.runInContext(fs.readFileSync('marketplace-client.js','utf8'),ctx)
-  return ctx
+  return require('../app/services/backend.js').createBackend({},null,{hostname:'preview.invalid'})
 }
 test('unconfigured preview never uses the supplied production backend',async()=>{
   const {marketplaceClient}=clientContext()
@@ -32,7 +28,7 @@ test('verified staff claims are scoped and fail closed',async()=>{
   assert.equal(await verifiedAdmin({}),false)
 })
 test('customer login never queries legacy credentials or persists a user row',()=>{
-  const html=fs.readFileSync('store-runtime.js','utf8')
+  const html=fs.readFileSync('app/services/store.js','utf8')
   assert.doesNotMatch(html,/from\(['"]users|setItem\(['"]custom_current_user/)
   assert.ok(html.includes("data.redirectType==='recovery'"))
   assert.ok(html.includes('currentUser.id!==recoveryId'))

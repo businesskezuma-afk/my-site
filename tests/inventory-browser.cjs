@@ -26,7 +26,6 @@ try{
  })
  await p.route('**/*',async r=>{
   const req=r.request(),u=new URL(req.url())
-  if(u.hostname==='cdn.jsdelivr.net')return r.fulfill({path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',contentType:'application/javascript'})
   if(u.hostname==='hbldnqkdsigpidachkps.supabase.co'&&u.pathname.endsWith(key+'.webp'))return r.fulfill({path:'kezuma.webp'})
   if(u.hostname==='hbldnqkdsigpidachkps.supabase.co'){
     const user={id:key,email:'test@example.com',email_confirmed_at:new Date().toISOString(),factors:[{id:'lab',factor_type:'totp',status:'verified'}]}
@@ -59,7 +58,7 @@ try{
     }
   }
   if(u.hostname!=='test.invalid'){if(u.hostname.endsWith('supabase.co'))errors.push(u.hostname);return r.abort()}
-  if(u.pathname==='/api/browser-config')return r.fulfill({contentType:'application/javascript',body:'window.kezSandbox=null;window.inventoryPreview=true;window.labPublicKey="sb_publishable_test"'})
+  if(u.pathname==='/api/browser-config')return r.fulfill({json:{kezSandbox:null,inventoryPreview:true,labPublicKey:'sb_publishable_test'}})
   if(u.pathname==='/api/inventory'){
    const body=req.postDataJSON()
    assert(!body.name&&!body.contact&&!body.payment)

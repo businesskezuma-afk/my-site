@@ -1,5 +1,6 @@
 'use client'
 
+import { useServices } from './Runtime'
 import { useStoreView } from './useStoreView'
 
 const fields = {
@@ -23,8 +24,9 @@ function Details({product, overview=false}) {
 }
 
 function Thumbnail({url,overview=false}) {
+  const services=useServices()
   if(!url)return null
-  return <div className="clickable-thumb" data-value={url} onClick={()=>window.openImageModal(url)}
+  return <div className="clickable-thumb" data-value={url} onClick={()=>services.openImageModal(url)}
     style={{marginBottom:12,borderRadius:9,overflow:'hidden',height:overview?130:140,background:'var(--surface-soft)'}}>
     <img src={url} alt={overview?'Preview':'Screenshot'} style={{width:'100%',height:'100%',objectFit:'cover'}}/>
   </div>
@@ -35,11 +37,12 @@ export function Badge({stock}) {
 }
 
 function Card({product}) {
+  const services=useServices()
   const {account:a, item, stock, saved, recent, price, oldPrice, savings, available} = product
   const featured = String(a.featured)==='true'
   return <div className={'account-card'+(featured?' featured':'')}>
     <button className={'wishlist-btn'+(saved?' active':'')} data-value={a.id} title="Save to Wishlist"
-      onClick={()=>window.toggleWishlist(a.id)}>{saved?'❤️':'🤍'}</button>
+      onClick={()=>services.toggleWishlist(a.id)}>{saved?'❤️':'🤍'}</button>
     <div className="card-content-wrapper">
       <Thumbnail url={a.image_url}/>
       <div className="card-top">
@@ -63,11 +66,12 @@ function Card({product}) {
         </div> : <span className="price-value">{price}</span>}
       </div>
     </div>
-    <button className="buy-btn" disabled={!available} data-value={a.id} onClick={()=>window.openCheckoutModal(a.id)}>View details &amp; checkout →</button>
+    <button className="buy-btn" disabled={!available} data-value={a.id} onClick={()=>services.openCheckoutModal(a.id)}>View details &amp; checkout →</button>
   </div>
 }
 
 export function Catalog() {
+  const services=useServices()
   const {products,page,total}=useStoreView('catalog',{products:null,page:1,total:0})
   const pages=[...new Set([1,page-1,page,page+1,total])].filter(n=>n>0&&n<=total)
   return <>
@@ -77,9 +81,9 @@ export function Catalog() {
     </div>
     <div id="paginationContainer" className="pagination-container" style={{display:total>1?'flex':'none'}}>
       {total>1 && <>
-        <button className="page-btn" disabled={page===1} onClick={()=>window.changePage(1)}>First</button>
-        {pages.map(n=><button key={n} className={'page-btn'+(page===n?' active':'')} onClick={()=>window.changePage(n)}>{n}</button>)}
-        <button className="page-btn" disabled={page===total} onClick={()=>window.changePage(total)}>Last</button>
+        <button className="page-btn" disabled={page===1} onClick={()=>services.changePage(1)}>First</button>
+        {pages.map(n=><button key={n} className={'page-btn'+(page===n?' active':'')} onClick={()=>services.changePage(n)}>{n}</button>)}
+        <button className="page-btn" disabled={page===total} onClick={()=>services.changePage(total)}>Last</button>
       </>}
     </div>
   </>

@@ -1,11 +1,12 @@
-const Operations=(()=>{
+import {publishView} from './views'
+export function createOperations(services){
  const $=id=>document.getElementById(id)
- const {rpc,make,button,timeline}=Activity
+ const {rpc,make,button,timeline}=services.Activity
  let started=false
  function init(){
    if(!started){
      started=true
-     Activity.start(true)
+     services.Activity.start(true)
      const sections=[['storeControls','Shop controls'],['delivery','Email'],['orders','Orders'],['products','Product editor'],['moderation','Reviews'],['catalog','Inventory']]
      const cards=document.querySelectorAll('#adminContent > .card')
      const bar=$('opsNav')
@@ -31,7 +32,7 @@ const Operations=(()=>{
      detail=await rpc('store_metrics')
      if(!Number.isInteger(detail?.orders)||!Array.isArray(detail.trend))throw Error()
    }catch{detail={error:true}}
-   window.dispatchEvent(new CustomEvent('kez:metrics',{detail}))
+   publishView('metrics',detail)
  }
  async function customers(event){
    event.preventDefault()
@@ -46,7 +47,7 @@ const Operations=(()=>{
      for(const c of rows){
        const row=make('article','','notice')
        row.append(make('strong',c.name||'Customer'),make('span',c.email),make('span',c.status+' · '+c.conversations+' support conversations'))
-       for(const code of c.orders||[])row.append(button(code,()=>{$('orderSearchInput').value=code;$('orderFilter').value='';$('paymentFilter').value='';filterOrdersAdmin();$('orders').scrollIntoView()}))
+       for(const code of c.orders||[])row.append(button(code,()=>{$('orderSearchInput').value=code;$('orderFilter').value='';$('paymentFilter').value='';services.filterOrdersAdmin();$('orders').scrollIntoView()}))
        list.append(row)
      }
    }catch{list.textContent='Customer search unavailable.'}
@@ -83,7 +84,7 @@ const Operations=(()=>{
          else if(['archive','reject','hide-image','show-image'].includes(decision))detail=prompt('Moderation reason (spam, privacy or policy). Preserve legitimate criticism.')
          if(detail===null||!confirm(title+' this review?'))return
          await rpc('moderate',{review:String(v.id),decision,detail})
-         await loadVouchesAdmin()
+         await services.loadVouchesAdmin()
        }))
      }
      if(v.archived_at)action('Restore','restore')
@@ -94,7 +95,7 @@ const Operations=(()=>{
        if(v.image_url){
          try{
            const url=new URL(v.image_url)
-           if(url.origin===new URL(supabaseClient.supabaseUrl).origin&&url.pathname.startsWith('/storage/v1/object/public/images/')){
+           if(url.origin===new URL(services.supabaseClient.supabaseUrl).origin&&url.pathname.startsWith('/storage/v1/object/public/images/')){
              const link=make('a','Inspect proof','kbtn');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';cell.append(link)
              if(v.proof_hidden)action('Publish redacted proof','show-image')
            }
@@ -106,4 +107,4 @@ const Operations=(()=>{
    if(!table.rows.length){const cell=table.insertRow().insertCell();cell.colSpan=7;cell.textContent='No matching reviews.'}
  }
  return {init,metrics,customers,reviews,order}
-})()
+}

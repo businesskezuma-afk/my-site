@@ -3,14 +3,11 @@
 import { useLayoutEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 
+import { subscribe } from './services/views'
+
 // Existing checkout and auth callbacks read form elements immediately after navigation.
 export function useStoreView(name, initial) {
   const [view, setView] = useState(initial)
-  useLayoutEffect(() => {
-    const update = event => flushSync(() => setView(event.detail))
-    const type = 'kez:' + name
-    window.addEventListener(type, update)
-    return () => window.removeEventListener(type, update)
-  }, [name])
+  useLayoutEffect(() => subscribe(name, value => flushSync(() => setView(value))), [name])
   return view
 }

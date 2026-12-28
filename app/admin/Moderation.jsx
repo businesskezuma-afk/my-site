@@ -1,7 +1,9 @@
+import { useServices } from '../Runtime'
 export default function Moderation() {
+  const services=useServices()
   return <>
       <div className="card">
-        <div className="section-title">Review moderation</div><input id="reviewSearch" type="search" className="form-control" placeholder="Search reviews" onInput={event => { window.staffControls.filterReviews() }} /><select id="reviewState" className="form-control" aria-label="Review status" onChange={event => { window.staffControls.filterReviews() }}><option value="">All reviews</option><option>Pending</option><option>Approved</option><option>Archived</option></select>
+        <div className="section-title">Review moderation</div><input id="reviewSearch" type="search" className="form-control" placeholder="Search reviews" onInput={event => { services.staffControls.filterReviews() }} /><select id="reviewState" className="form-control" aria-label="Review status" onChange={event => { services.staffControls.filterReviews() }}><option value="">All reviews</option><option>Pending</option><option>Approved</option><option>Archived</option></select>
         <div style={{overflowX: "auto"}}>
           <table>
             <thead>

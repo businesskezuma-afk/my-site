@@ -1,3 +1,4 @@
+import {prepareImage} from './image.js';
 (()=>{
  const $=id=>document.getElementById(id)
  const base='https://hbldnqkdsigpidachkps.supabase.co'
@@ -18,7 +19,7 @@
    const id=crypto.randomUUID(),start=await rpc('stock',id)
    check(start.available===5,'Five available units')
    const file=await (await fetch('/kezuma.webp')).blob()
-   const clean=await StoreControls.prepare(new File([file],'banner.webp',{type:'image/webp'}))
+   const clean=await prepareImage(new File([file],'banner.webp',{type:'image/webp'}),true)
    const path='kez-inventory-lab/'+start.path
    const upload=name=>fetch(base+'/storage/v1/object/'+name,{method:'POST',headers:{apikey,'Content-Type':'image/webp','x-upsert':'false'},body:clean})
    const denied=await upload('kez-inventory-lab/denied.webp')

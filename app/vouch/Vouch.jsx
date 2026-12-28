@@ -1,9 +1,11 @@
 'use client'
 
+import { useServices } from '../Runtime'
 import {useEffect,useState,useRef,useContext} from 'react'
 import {Ready} from '../Runtime'
 
 function useOrder(code,ready) {
+  const services=useServices()
   const [result,setResult]=useState(null)
   useEffect(()=>{
     if(!ready || !/^ORD-[A-Z0-9]{6,32}$/.test(code)){
@@ -13,7 +15,7 @@ function useOrder(code,ready) {
     let current=true
     async function check(){
       try {
-        const history=await window.reviewSupport.call({op:'history'})
+        const history=await services.reviewSupport.call({op:'history'})
         const order=history.find(row=>row.order_id===code)
         if(!current)return
         if(!order)throw Error('❌ Use the original checkout browser or contact support.')
@@ -33,6 +35,7 @@ function useOrder(code,ready) {
 }
 
 export default function Vouch() {
+  const services=useServices()
   const [input,setInput]=useState('')
   const [rating,setRating]=useState(0)
   const [busy,setBusy]=useState(false)
@@ -55,7 +58,7 @@ export default function Vouch() {
     pending.current=true
     setBusy(true)
     try {
-      await window.reviewSupport.call({...payload,request:attempt.current.id})
+      await services.reviewSupport.call({...payload,request:attempt.current.id})
       setDone(true)
     } catch(error) {
       alert('Error submitting vouch: '+error.message)

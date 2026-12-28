@@ -1,42 +1,42 @@
 'use client'
 
-import { createContext, useEffect, useState } from 'react'
+import {createContext,useContext,useEffect,useState} from 'react'
 
-// Keep classic script dependencies ordered until their callers move to React.
-const client = [
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  '/api/browser-config', '/marketplace-client.js'
-]
-const store = ['/store-controls.js', '/sandbox-store.js', '/support-client.js']
-const scripts = {
-  home: ['/activity.js', '/stock.js', ...client, ...store, '/store-runtime.js'],
-  admin: ['/stock-admin.js', '/activity.js', '/operations.js', ...client, ...store, '/admin-runtime.js'],
-  'admin-chat': [...client, '/staff-session.js', '/support-client.js'],
-  reviews: [...client, '/review-client.js'],
-  vouch: [...client, '/review-client.js', '/support-client.js']
+const routes={
+  home:()=>import('./services/store'),
+  admin:()=>import('./services/admin'),
+  'admin-chat':()=>import('./services/staff-session'),
+  reviews:()=>import('./services/review-client'),
+  vouch:()=>import('./services/review-client')
 }
 
-export const Ready = createContext(false)
+export const Ready=createContext(false)
+const Services=createContext(null)
+export const useServices=()=>useContext(Services)
 
-function load(src) {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script')
-    script.src = src
-    script.onload = resolve
-    script.onerror = reject
-    document.body.appendChild(script)
-  })
+async function start(page){
+  const [module,response]=await Promise.all([
+    routes[page](),fetch('/api/browser-config',{cache:'no-store'})
+  ])
+  if(!response.ok)throw Error('Configuration unavailable')
+  return module.default(await response.json())
 }
 
-let startup
-export default function Runtime({children, page='home'}) {
-  const [status, setStatus] = useState('loading')
-  useEffect(() => {
-    startup ??= scripts[page].reduce((ready, src) => ready.then(() => load(src)), Promise.resolve())
-    startup.then(() => setStatus('ready'), () => setStatus('failed'))
-  }, [page])
-  return <>
-    <div style={{display: "contents"}} inert={status !== "ready"}><Ready.Provider value={status==='ready'}>{children}</Ready.Provider></div>
-    {status === "failed" ? <div role="alert">Page could not load. <button onClick={() => location.reload()}>Retry</button></div> : null}
-  </>
+// Each exported page has its own document. Share startup across React Strict Mode effects.
+const starts=new Map()
+export default function Runtime({children,page='home'}){
+  const [services,setServices]=useState(null)
+  const [failed,setFailed]=useState(false)
+  useEffect(()=>{
+    let mounted=true
+    if(!starts.has(page))starts.set(page,start(page))
+    starts.get(page).then(value=>{if(mounted)setServices(value)},()=>{if(mounted)setFailed(true)})
+    return ()=>{mounted=false}
+  },[page])
+  return <Services.Provider value={services}>
+    <div style={{display:'contents'}} inert={!services} data-marketplace={services?'ready':'loading'}>
+      <Ready.Provider value={!!services}>{children}</Ready.Provider>
+    </div>
+    {failed&&<div role="alert">Page could not load. <button onClick={()=>location.reload()}>Retry</button></div>}
+  </Services.Provider>
 }

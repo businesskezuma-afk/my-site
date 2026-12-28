@@ -1,11 +1,11 @@
 // Only same-origin calls. A support session is independent of the legacy marketplace profile.
-const Support = (() => {
+export function createSupport(services){
   const $ = id => document.getElementById(id)
   let generation=0
   let ready, channel, topic, timer, active, refreshTimer, pending, busy=false, reading=false, dirty=false
-  const offline = !liveStore && !window.kezSandbox && !window.labSupport
-  const retryTest=window.labSupport===true && !liveStore && $('chatInputMsg') && location.search==='?chatTest=retry'
-  const outage=retryTest || (window.labSupport===true && !liveStore && $('chatInputMsg') && location.search==='?chatTest=reconnect')
+  const offline = !services.liveStore && !services.config.kezSandbox && !services.config.labSupport
+  const retryTest=services.config.labSupport===true && !services.liveStore && $('chatInputMsg') && location.search==='?chatTest=retry'
+  const outage=retryTest || (services.config.labSupport===true && !services.liveStore && $('chatInputMsg') && location.search==='?chatTest=reconnect')
   let dropAck=retryTest,originalRequest,sendAttempts=0,retryStatus='Drop first confirmation'
   let link='Online',socket,attempts=0,polls=0,misses=0,lastChange='none'
   // Only the opt-in guest client uses this transport. The SDK owns all reconnects.
@@ -18,10 +18,10 @@ const Support = (() => {
       report()
     }
   } : undefined
-  const realtime=window.labSupport && $('chatInputMsg') ? labSupportClient(false,transport) : null
+  const realtime=services.config.labSupport && $('chatInputMsg') ? services.labSupportClient(false,transport) : null
   const input = $('chatInputMsg')
   const area = $('chatBodyContainer')
-  const probe = realtime && !liveStore && location.search==='?chatTest=realtime'
+  const probe = realtime && !services.liveStore && location.search==='?chatTest=realtime'
   let broadcasts=0, subscription='waiting', delivered=0
   function report(){
     if(outage)$('chatHeaderTitle').textContent=link+' · '+subscription+' · sockets '+attempts+' · polls '+polls+' · failed '+misses+' · last '+lastChange
@@ -54,7 +54,7 @@ const Support = (() => {
     if(outage&&link==='Offline')throw Error('Simulated chat outage')
     const headers={'Content-Type':'application/json','X-Kez-Support':'1'}
     if(data.staff || !['init','logout'].includes(data.op)){
-      const {data:{session},error}=await supabaseClient.auth.getSession()
+      const {data:{session},error}=await services.supabaseClient.auth.getSession()
       if(error || (data.staff&&!session))throw Error('Sign in again.')
       if(session)headers.Authorization='Bearer '+session.access_token
     }
@@ -96,11 +96,11 @@ const Support = (() => {
   }
   function watch(next){
     if(topic===next)return
-    if(channel)(realtime||supabaseClient).removeChannel(channel)
+    if(channel)(realtime||services.supabaseClient).removeChannel(channel)
     topic=next
     if(!next)return
     if(probe){subscription='connecting';broadcasts=delivered=0;report()}
-    channel=(realtime||supabaseClient).channel('support:'+next).on('broadcast',{event:'refresh'},()=>{
+    channel=(realtime||services.supabaseClient).channel('support:'+next).on('broadcast',{event:'refresh'},()=>{
       if(topic!==next)return
       if(probe){broadcasts++;report()}
       // Broadcast payloads are untrusted. Refetch the authorized snapshot instead.
@@ -232,6 +232,4 @@ const Support = (() => {
     resetView()
     await post({op:'logout'})
   }}
-})()
-
-if(document.getElementById("vouchForm"))window.reviewSupport=Support
+}

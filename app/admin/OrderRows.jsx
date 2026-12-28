@@ -1,3 +1,4 @@
+import { useServices } from '../Runtime'
 import {useLayoutEffect, useRef, useState} from 'react'
 import {useStoreView} from '../useStoreView'
 
@@ -9,10 +10,11 @@ const labels={
 const action={padding:'5px 10px',fontSize:10,position:'relative',zIndex:10}
 
 function OrderDetails({order}) {
+  const services=useServices()
   const tools=useRef(null)
   useLayoutEffect(()=>{
     const target=tools.current
-    const {Inventory,Operations}=window.staffControls
+    const {Inventory,Operations}=services.staffControls
     Inventory.order(target,order)
     Operations.order(target,order)
     return ()=>target.replaceChildren()
@@ -21,6 +23,7 @@ function OrderDetails({order}) {
 }
 
 function OrderRow({order:o}) {
+  const services=useServices()
   const [checking,setChecking]=useState(false)
   const [result,setResult]=useState('')
   const state=String(o.status||'').trim().toLowerCase()
@@ -34,7 +37,7 @@ function OrderRow({order:o}) {
 
   function change(status){
     if(confirm('Set '+o.order_id+' to '+status+'?'))
-      window.updateOrderStatus(o.order_id,status,o.quantity?null:o.item_id)
+      services.updateOrderStatus(o.order_id,status,o.quantity?null:o.item_id)
   }
 
   async function verify(){
@@ -42,7 +45,7 @@ function OrderRow({order:o}) {
     if(!confirm('Independently confirm '+o.payment_method+' payment of '+o.price+' for '+o.order_id+'. Never verify from a screenshot alone.'))return
     setChecking(true)
     try {
-      await window.verifyOrderPayment(o.order_id)
+      await services.verifyOrderPayment(o.order_id)
       setResult('Verified')
     } catch {
       setResult('No pending submission or unavailable')

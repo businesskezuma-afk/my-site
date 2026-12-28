@@ -1,5 +1,5 @@
 // No customer identifiers are accepted by these RPCs. Supabase determines the caller.
-const Activity=(()=>{
+export function createActivity(services){
  const $=id=>document.getElementById(id)
  const time=v=>new Date(v).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'})
  function make(tag,label,cls=''){
@@ -11,7 +11,7 @@ const Activity=(()=>{
    return b
  }
  async function rpc(op,params={}){
-   const {data,error}=await supabaseClient.rpc('kez_'+op,params)
+   const {data,error}=await services.supabaseClient.rpc('kez_'+op,params)
    if(error)throw error
    return data
  }
@@ -45,10 +45,10 @@ const Activity=(()=>{
          if(team){
            if(chat){location.assign('admin-chat.html');return}
            $(stock?'stockSearch':'orderSearchInput').value=event.reference||''
-           if(stock)Inventory.render();else filterOrdersAdmin()
+           if(stock)services.Inventory.render();else services.filterOrdersAdmin()
            $(stock?'inventory':'orderSearchInput').scrollIntoView({block:'center'})
-         }else if(chat){closeDashboardModal();Support.toggle()}
-         else{$('orderSearch').value=event.reference||'';$('orderState').value='';switchDashTab('orders')}
+         }else if(chat){services.closeDashboardModal();services.Support.toggle()}
+         else{$('orderSearch').value=event.reference||'';$('orderState').value='';services.switchDashTab('orders')}
        }))
        if(event.unread)row.append(button('Mark read',()=>inbox(team,event.id)))
        list.append(row)
@@ -95,14 +95,14 @@ const Activity=(()=>{
  function order(card,o){
    if(o.payment)card.append(make('p','Payment '+o.payment))
    if(o.reserved_until&&o.inventory_state==='held')card.append(make('p','Reserved until '+time(o.reserved_until)))
-   card.append(timeline(o),button('Ask support',()=>{closeDashboardModal();Support.toggle();$('chatInputMsg').value=o.order_id}))
+   card.append(timeline(o),button('Ask support',()=>{services.closeDashboardModal();services.Support.toggle();$('chatInputMsg').value=o.order_id}))
    if(o.status==='Completed'&&o.inventory_state!=='returned'){
      const a=make('a','Write a review','kbtn');a.href='vouch.html';card.append(a)
    }
  }
  async function security(action,b){
-   const id=currentUser?.id
-   if(!id||!await verifyCustomer()||id!==currentUser?.id)return
+   const id=services.currentUser?.id
+   if(!id||!await services.verifyCustomer()||id!==services.currentUser?.id)return
    b.disabled=true
    const note=$('securityNote')
    try{
@@ -110,14 +110,14 @@ const Activity=(()=>{
        const mail=$('nextEmail')
        if(!mail.value.trim()||!mail.reportValidity())return
        if(!confirm('Request an email address change? Check your inboxes for confirmation.'))return
-       const {error}=await auth.updateUser({email:mail.value.trim()},{emailRedirectTo:location.origin+'/'})
+       const {error}=await services.auth.updateUser({email:mail.value.trim()},{emailRedirectTo:location.origin+'/'})
        if(error)throw error
        note.textContent='Check both inboxes for confirmation instructions.'
      }else{
-       if((await auth.signOut({scope:'others'})).error)throw Error()
+       if((await services.auth.signOut({scope:'others'})).error)throw Error()
        note.textContent='Other sessions signed out. Existing access tokens expire on their usual schedule.'
      }
    }catch{note.textContent='Request failed. Sign in again and retry.'}finally{b.disabled=false}
  }
  return {inbox,start,clear,filter,counts,timeline,order,security,make,button,rpc}
-})()
+}
