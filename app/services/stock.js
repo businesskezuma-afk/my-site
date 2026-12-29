@@ -22,7 +22,11 @@ export function createStock(services){
  async function refresh(){
    const {data}=await services.supabaseClient.rpc('kez_stock')
    rows=new Map((Array.isArray(data)?data:[]).map(r=>[String(r.product),r]))
-   if(item(services.selectedCheckoutItem)&&read('checkoutModal').display==='flex')update()
+   const selected=services.selectedCheckoutItem
+   if(item(selected)&&read('checkoutModal').display==='flex'){
+     set('liveBadge','stock',status(selected))
+     if(read('orderSuccessView').display!=='block')update()
+   }
  }
  function open(a){
    set('liveBadge','stock',null)
