@@ -2,7 +2,7 @@
 begin;
 do $schedule$
 declare
-  job bigint;
+  scheduled_job_id bigint;
   task constant text := 'select public.kez_stock_expire()';
 begin
   if current_setting('kez.local_rehearsal', true) = 'on'
@@ -21,9 +21,9 @@ begin
     raise exception 'Check the existing stock expiry job owner and database';
   end if;
   -- Reuse the name registered by the earlier stock migration.
-  job:=cron.schedule('kez-stock-expiry','* * * * *',task);
+  scheduled_job_id:=cron.schedule('kez-stock-expiry','* * * * *',task);
   if (select count(*) from cron.job where jobname='kez-stock-expiry')<>1
-     or not exists(select from cron.job where jobid=job and active
+     or not exists(select from cron.job where jobid=scheduled_job_id and active
         and schedule='* * * * *' and command=task
         and username=current_user and database=current_database()) then
     raise exception 'Expected one active stock expiry job in this database';
