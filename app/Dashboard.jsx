@@ -5,6 +5,7 @@ import {Action,Inbox} from './OrderTools'
 
 import { useServices } from './Runtime'
 import { Orders, Wishlist } from './CustomerLists'
+import Recovery from './Recovery'
 import { useStoreView } from './useStoreView'
 
 export default function Dashboard() {
@@ -38,6 +39,7 @@ export default function Dashboard() {
       <div style={{fontSize: '11px', fontWeight: '900', color: 'var(--green-light)', marginBottom: '8px', textTransform: 'uppercase'}}>Recent Orders & Status</div>
       <div className="kbar"><label>Find an order<Control as="input" id="orderSearch" type="search" placeholder="Order ID, item or game" onInput={event => { services.shopServices.Activity.filter() }} /></label><label>Status<Control as="select" id="orderState" onChange={event => { services.shopServices.Activity.filter() }}><option value="">All statuses</option><option>Processing</option><option>Pending</option><option>Completed</option><option>Cancelled</option></Control></label></div><Control as="div" id="orderHint" role="status"></Control>
       <Orders />
+      <Recovery client={services?.recoveryClient}/>
     </div>
 
 

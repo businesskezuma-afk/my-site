@@ -5,6 +5,7 @@ import {LabPanel} from './StaffViews'
 import {useServices} from '../Runtime'
 
 import StaffLogin from './StaffLogin'
+import Recovery from '../Recovery'
 import Overview from './Overview'
 import Settings from './Settings'
 import OrderManagement from './OrderManagement'
@@ -13,7 +14,8 @@ import Moderation from './Moderation'
 import Inventory from './Inventory'
 
 export default function AdminDashboard() {
-  const lab=useServices()?.lab
+  const services=useServices()
+  const lab=services?.lab
   return <>
     <StaffLogin />
     <Control as="div" className="container" id="adminContent" style={{display: "none"}}>
@@ -21,6 +23,7 @@ export default function AdminDashboard() {
       <Overview />
       <Settings />
       <OrderManagement /></>}
+      <Recovery admin client={services?.recoveryClient}/>
       <ProductEditor />
       {!lab&&<Moderation />}
       <Inventory />

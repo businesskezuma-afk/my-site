@@ -26,6 +26,7 @@ function deliver(type){
   issued.add(type+token)
 }
 let guestOrder=false,stock=25,staff=false,unread=1,profile={}
+let claim=null
 const calls=[],errors=[]
 const staffActions=[],reviewsSent=[]
 let failStaffRefresh=false
@@ -39,6 +40,14 @@ const u=new URL(r.request().url())
 if(u.hostname==='test.invalid'&&['/store-controls.js','/image.js','/fields.js'].includes(u.pathname))return r.fulfill({path:'app/services'+u.pathname,contentType:'application/javascript'})
 if(u.hostname.endsWith('supabase.co'))errors.push('live request')
 if(u.hostname!=='test.invalid')return r.abort()
+if(u.pathname==='/rest/v1/rpc/kez_recovery'){
+ const {op,input}=r.request().postDataJSON()
+ if(op==='request')claim={code:input.code,id:'request-123',state:'Pending'}
+ if(op==='mine')return r.fulfill({json:claim?[claim]:[]})
+ if(op==='queue')return r.fulfill({json:claim?[{...claim,customer:'customer-456'}]:[]})
+ if(op==='approve'&&input.id===claim.id&&input.verified&&input.reference==='CASE-123456')claim=null
+ return r.fulfill({json:true})
+}
 if(u.pathname==='/api/browser-config')return r.fulfill({json:{kezSandbox:configured?{url:'https://test.invalid',key:'test'}:null}})
 if(u.pathname==='/api/support'){
  const payload=r.request().postDataJSON()
@@ -170,6 +179,13 @@ await p.locator('#userOrdersList .chat-order-card').first().waitFor()
 await p.fill('#orderSearch','not-a-real-order')
 await p.getByText('No matching orders.').waitFor()
 await p.fill('#orderSearch','')
+await p.getByText('Recover a past order',{exact:true}).click()
+await p.getByText('No requests to show.').waitFor()
+await p.getByPlaceholder('Original order code').fill('QA-OLD')
+await p.getByRole('button',{name:'Request review'}).click()
+await p.getByText('Request ID request-123').waitFor()
+assert.equal(claim.code,'QA-OLD')
+await p.getByText('Recover a past order',{exact:true}).click()
 for(const width of [390,1440]){
  await p.setViewportSize({width,height:920})
  for(const [tab,name] of [['Orders','orders'],['Profile','profile'],['Inbox','notifications']]){
@@ -305,6 +321,15 @@ async function capture(label,selector){
 }
 await p.locator('#opsStats strong').first().waitFor()
 await capture('admin-overview','#adminContent')
+await p.getByText('Review order recovery requests').click()
+await p.getByPlaceholder('CASE-ABC123').fill('CASE-123456')
+const approveLink=p.getByRole('button',{name:'Approve link'})
+assert(await approveLink.isDisabled())
+await p.locator('.order-recovery input[type=checkbox]').check()
+await approveLink.click()
+await p.getByText('Review recorded.').waitFor()
+assert.equal(claim,null)
+await p.getByText('Review order recovery requests').click()
 await capture('moderation','#moderation')
 await p.getByText('Current revision 1').waitFor()
 await p.uncheck('#cfg-bank')

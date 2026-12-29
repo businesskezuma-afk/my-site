@@ -546,7 +546,7 @@ export default function start(config){
   const staffControls = {SandboxStore,Inventory,Activity,StoreControls,Operations,filterReviews:()=>Operations.reviews(reviewRows)}
 
   return {
-    connect,staffControls,submitProduct,lab,
+    connect,staffControls,submitProduct,lab,recoveryClient:supabaseClient,
     editItem,
     toggleStatus,
     toggleHideItem,

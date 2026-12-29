@@ -820,6 +820,7 @@ export default function start(config){
 
   return {
     connect,
+    recoveryClient:supabaseClient,
     shopServices:{Activity,Stock,Support,SandboxStore},selectSuggestion,
     closeAuthModal,
     handleAuthSubmit,
