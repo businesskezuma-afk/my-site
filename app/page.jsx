@@ -1,3 +1,4 @@
+import {Control} from './Control'
 import Dashboard from './Dashboard'
 import SupportWidget from './SupportWidget'
 import Checkout from './Checkout'
@@ -40,10 +41,10 @@ export default function Storefront() {
     </div>
   </div>
 
-  <div className="live-ticker">
+  <Control as="div" id="storeNotice" className="live-ticker">
     <span className="ticker-badge">Store notice</span>
-    <span id="tickerText">Check current availability before ordering.</span>
-  </div>
+    <Control as="span" id="tickerText">Check current availability before ordering.</Control>
+  </Control>
 
       <CatalogControls />
       <Listings />

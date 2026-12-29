@@ -1,3 +1,4 @@
+import {useField} from '../Control'
 import { useServices } from '../Runtime'
 import { useStoreView } from '../useStoreView'
 
@@ -26,9 +27,10 @@ function Listing({item,lab}) {
 }
 
 export default function InventoryRows() {
+  const query=useField('productSearch').value?.trim().toLowerCase()
   const {rows,lab,error} = useStoreView('inventory',{})
   return <tbody id="inventoryTableBody">
-    {rows?.length ? rows.map(item=><Listing key={item.id} item={item} lab={lab}/>) :
+    {rows?.length ? rows.filter(item=>!query||[item.id,item.game,item.account,item.status,item.listing_type,item.price].join(" ").toLowerCase().includes(query)).map(item=><Listing key={item.id} item={item} lab={lab}/>) :
       <tr><td colSpan={6} style={{textAlign:'center',color:error?'var(--danger)':'var(--muted)'}}>
         {error?'Error loading inventory.':rows?'No listings found.':'Loading inventory...'}
       </td></tr>}

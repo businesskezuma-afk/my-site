@@ -1,16 +1,17 @@
+import {Control} from './Control'
 import LatestReviews from './LatestReviews'
 import { Catalog } from './Catalog'
 
 export default function Listings() {
   return <>
-  <div id="message" className="message"></div>
+  <Control as="div" id="message" className="message"></Control>
 <Catalog />
 
   <div className="payment-methods-section">
     <div className="payment-title">🔒 Accepted Payment Methods</div>
     <div className="payment-badges">
-      <div className="pay-badge gcash">📱 GCash</div>
-      <div className="pay-badge maribank">🏦 MariBank</div>
+      <Control as="div" id="gcashBadge" className="pay-badge gcash">📱 GCash</Control>
+      <Control as="div" id="bankBadge" className="pay-badge maribank">🏦 MariBank</Control>
     </div>
   </div>
 
@@ -31,7 +32,7 @@ export default function Listings() {
       </div>
       <div className="faq-item">
         <div className="faq-q">What payment methods are available?</div>
-        <div id="paymentHelp" className="faq-a">We accept GCash and MariBank for fast and easy transactions.</div>
+        <Control as="div" id="paymentHelp" className="faq-a">We accept GCash and MariBank for fast and easy transactions.</Control>
       </div>
     </div>
   </div>
@@ -55,13 +56,13 @@ export default function Listings() {
         <br />Transactions are handled through Facebook or On-Site Checkout.
       </div>
       <div className="facebook-buttons">
-        <a data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer" className="facebook-btn">📱 MAIN FACEBOOK</a>
+        <Control as="a" stateKey="contactLink" data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer" className="facebook-btn">📱 MAIN FACEBOOK</Control>
         <a href="https://www.facebook.com/profile.php?id=61594901001557" target="_blank" rel="noopener noreferrer" className="facebook-btn">📱 SECOND FACEBOOK</a>
       </div>
     </div>
     <div className="visitor-counter">
       TOTAL VISITORS
-      <span id="visitorCount" className="visitor-count-number">----</span>
+      <Control as="span" id="visitorCount" className="visitor-count-number">----</Control>
     </div>
   </div>
 

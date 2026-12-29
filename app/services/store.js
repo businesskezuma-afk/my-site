@@ -1,3 +1,4 @@
+import {read,patch,set,resetFormFields} from './fields.js'
 import {publishView} from './views'
 import {createClient} from '@supabase/supabase-js'
 import {createBackend} from './backend'
@@ -10,7 +11,7 @@ import {createSupport} from './support-client'
 export default function start(config){
   const backend=createBackend(config,createClient)
   const {marketplaceClient,labSupportClient,verifiedAdmin,liveStore,storeConfigured}=backend
-  const dependencies={config,...backend,
+  const dependencies={customerChat:true,config,...backend,
     get supabaseClient(){return supabaseClient},
     get accounts(){return accounts},set accounts(value){accounts=value},
     get selectedCheckoutItem(){return selectedCheckoutItem},
@@ -44,7 +45,7 @@ export default function start(config){
   let currentCategory = "all";
   let currentTypeFilter = "all";
   let currentSearch = "";
-  let currentSort = "default";document.getElementById('sortSelect').value='default';
+  let currentSort = "default";set('sortSelect','value','default');
   let currentCurrency = localStorage.getItem('kezrblx_currency') || "PHP";
   let liveUsdToPhpRate = 62.84;
   let selectedCheckoutItem = null;
@@ -54,36 +55,27 @@ export default function start(config){
   let wishlist = JSON.parse(localStorage.getItem('kezrblx_wishlist') || '[]');
 
   function showToast(message, icon = '🔔') {
-    const container = document.getElementById('toastContainer');
-    if(!container) return;
-
-    const toast = document.createElement('div');
-    toast.className = 'toast-banner';
-    const badge=document.createElement('span')
-    badge.style.fontSize='16px'
-    badge.textContent=icon
-    toast.append(badge, ' '+message)
-
-    container.appendChild(toast);
-
-    setTimeout(() => {
-      toast.classList.add('fade-out');
-      setTimeout(() => toast.remove(), 300);
-    }, 3500);
+    const id=crypto.randomUUID()
+    const change=fn=>set('notifications','toasts',fn(read('notifications').toasts||[]))
+    change(items=>[...items,{id,icon,message}])
+    setTimeout(()=>{
+      change(items=>items.map(item=>item.id===id?{...item,fading:true}:item))
+      setTimeout(()=>change(items=>items.filter(item=>item.id!==id)),300)
+    },3500)
   }
 
   function toggleTheme() {
-    const currentTheme = document.documentElement.getAttribute('data-theme');
+    const currentTheme=read('appearance').theme
     const newTheme = currentTheme === 'light' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', newTheme);
+    set('appearance','theme',newTheme)
     localStorage.setItem('kezrblx_theme', newTheme);
     updateThemeButton(newTheme);
   }
 
   function updateThemeButton(theme) {
-    const btn = document.getElementById('themeToggleBtn');
-    if(btn) {
-      btn.textContent = theme === 'light' ? '☀️ Light Mode' : '🌙 Dark Mode';
+    const btn = 'themeToggleBtn';
+    {
+      set(btn,'text',theme === 'light' ? '☀️ Light Mode' : '🌙 Dark Mode');
     }
   }
 
@@ -93,12 +85,12 @@ export default function start(config){
     if (!initialTheme) {
       initialTheme = 'dark';
     }
-    document.documentElement.setAttribute('data-theme', initialTheme);
+    set('appearance','theme',initialTheme)
     queueMicrotask(() => {
       updateThemeButton(initialTheme);
       updateAuthNavButton();
-      const selectEl = document.getElementById('currencySelect');
-      if(selectEl) selectEl.value = currentCurrency;
+      const selectEl = 'currencySelect';
+      set(selectEl,'value',currentCurrency);
     });
     fetchLiveExchangeRate();
   })();
@@ -117,24 +109,22 @@ export default function start(config){
     localStorage.setItem('kezrblx_wishlist', JSON.stringify(wishlist));
     renderAccounts();
     if(currentUser) {
-      const countEl = document.getElementById('wishlistCountDash');
-      if(countEl) countEl.textContent = wishlist.length;
+      const countEl = 'wishlistCountDash';
+      set(countEl,'text',wishlist.length);
     }
   }
 
   function updateAuthNavButton() {
-    const btn = document.getElementById('authNavBtn');
+    const btn = 'authNavBtn';
     if (currentUser) {
-      btn.textContent = `👤 Dashboard`;
-      btn.onclick = openDashboardModal;
+      set(btn,'text',`👤 Dashboard`);
+      set(btn,'onClick',openDashboardModal);
     } else {
-      btn.textContent = `👤 Login`;
-      btn.onclick = openAuthModal;
+      set(btn,'text',`👤 Login`);
+      set(btn,'onClick',openAuthModal);
     }
   }
 
-
-  const field = id => document.getElementById(id);
   const auth = supabaseClient.auth;
   let mode = 'login', busy = false, recoveryId = '', revision = 0;
   let recoveryUntil=0, resendAfter=0;
@@ -147,19 +137,19 @@ export default function start(config){
 
   function authView(next) {
     mode = next;
-    field('authForm').reset();
+    resetFormFields('authForm');
     const [title,subtitle,label] = modes[mode];
-    publishView('auth',{mode,title,label,disabled:!storeConfigured||busy,
-      subtitle:storeConfigured ? subtitle : subtitle+' Preview only. Test database disconnected.'});
-    field('authSubtitle').textContent=storeConfigured ? subtitle : subtitle+' Preview only. Test database disconnected.';
-    field('authModal').style.display = 'flex';
+    publishView('auth',{mode,title})
+    patch('authSubmitBtn',{text:label,disabled:!storeConfigured||busy})
+    set('authSubtitle','text',storeConfigured?subtitle:subtitle+' Preview only. Test database disconnected.')
+    set('authModal','display','flex');
   }
   function openAuthModal(){ if(!busy) authView('login'); }
   function closeAuthModal(){
     if(mode==='reset' && recoveryId)void handleLogout();
-    field('authForm').reset();
+    resetFormFields('authForm');
     recoveryId = '';
-    field('authModal').style.display = 'none';
+    set('authModal','display','none');
   }
   function showForgotPasswordView(){ if(!busy) authView('forgot'); }
   function toggleAuthMode(){ if(busy)return; if(mode==='reset') closeAuthModal(); authView(mode==='login'?'register':'login'); }
@@ -173,9 +163,9 @@ export default function start(config){
     closeDashboardModal();
     publishView('orders',{rows:[]});
     publishView('wishlist',{products:[],count:0});
-    for(const id of ['dashUserName','dashUserEmail','dashUserAvatar']) field(id).textContent='';
-    field('profileConfirm').value=field('updateProfileName').value='';
-    field('currentPassword').value = field('updateProfilePassword').value = '';
+    for(const id of ['dashUserName','dashUserEmail','dashUserAvatar']) set(id,'text','');
+    set('profileConfirm','value',set('updateProfileName','value',''));
+    set('currentPassword','value',set('updateProfilePassword','value',''));
     updateAuthNavButton();
   }
   async function verifyCustomer(){
@@ -193,10 +183,6 @@ export default function start(config){
       return false;
     }
   }
-  auth.onAuthStateChange(event=>{
-    if(event==='SIGNED_OUT') clearCustomer();
-    if(event==='TOKEN_REFRESHED') setTimeout(verifyCustomer,0);
-  });
   async function initCustomer(){
     if(!storeConfigured) return;
     const url = new URL(location.href);
@@ -207,7 +193,7 @@ export default function start(config){
       history.replaceState(null,'',url.pathname);
       const invalid=()=>{
         authView('forgot');
-        field('authSubtitle').textContent='This link expired or could not be verified. Request a fresh link and open it in the same browser.';
+        set('authSubtitle','text','This link expired or could not be verified. Request a fresh link and open it in the same browser.');
       };
       let result;
       if(token_hash && ['signup','invite','recovery'].includes(type) && /^[a-zA-Z0-9_-]{32,256}$/.test(token_hash)){
@@ -226,45 +212,41 @@ export default function start(config){
     }
     await verifyCustomer();
   }
-  // A pasted email link may navigate only the fragment of an already open tab.
-  window.addEventListener('hashchange',()=>{
-    const params=new URLSearchParams(location.hash.slice(1));
-    if(params.has('token_hash')||params.has('error')) location.reload();
-  });
-  initCustomer().catch(()=>{clearCustomer();openAuthModal();field('authSubtitle').textContent='Connection interrupted. Please try again.';});
+
+  initCustomer().catch(()=>{clearCustomer();openAuthModal();set('authSubtitle','text','Connection interrupted. Please try again.');});
 
   async function handleAuthSubmit(event){
     event.preventDefault();
     if(busy || !storeConfigured) return;
-    if(['reset','register'].includes(mode) && field('authPassword').value!==field('authConfirm').value){
-      field('authSubtitle').textContent='Passwords do not match.';
+    if(['reset','register'].includes(mode) && read('authPassword').value!==read('authConfirm').value){
+      set('authSubtitle','text','Passwords do not match.');
       return;
     }
     busy = true;
-    field('authSubmitBtn').textContent='Please wait…';
-    field('authSubmitBtn').disabled = true;
-    const email = field('authEmail').value.trim();
-    const password = field('authPassword').value;
+    set('authSubmitBtn','text','Please wait…');
+    set('authSubmitBtn','disabled',true);
+    const email = read('authEmail').value.trim();
+    const password = read('authPassword').value;
     const submittedMode=mode;
     try {
       if(mode==='forgot'){
         if(resendAfter>Date.now()){
-          field('authSubtitle').textContent='Please wait a minute before requesting another link.';
+          set('authSubtitle','text','Please wait a minute before requesting another link.');
           return;
         }
         resendAfter=Date.now()+60000;
         const {error} = await auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/'});
         if(error && (!error.status || error.status>=500)) throw Error();
         authView('login');
-        field('authSubtitle').textContent='If an account exists, check your inbox and spam folder. Open the latest link in this browser.';
+        set('authSubtitle','text','If an account exists, check your inbox and spam folder. Open the latest link in this browser.');
         return;
       }
       if(mode==='reset'){
-        if(Date.now()>recoveryUntil){await handleLogout();authView('forgot');field('authSubtitle').textContent='Reset session expired. Request a new link.';return;}
+        if(Date.now()>recoveryUntil){await handleLogout();authView('forgot');set('authSubtitle','text','Reset session expired. Request a new link.');return;}
         if(!recoveryId || !await verifyCustomer() || currentUser.id!==recoveryId) throw Error();
         const result=await auth.updateUser({password});
         if(result.error){
-          field('authSubtitle').textContent='Password update failed. Check your connection or try a different strong password.';
+          set('authSubtitle','text','Password update failed. Check your connection or try a different strong password.');
           return;
         }
         recoveryId='';
@@ -273,7 +255,7 @@ export default function start(config){
         return alert('Password updated. Please sign in again.');
       }
       if(mode==='register'){
-        const full_name = field('authName').value.trim();
+        const full_name = read('authName').value.trim();
         if(!full_name) throw Error();
         const {error} = await auth.signUp({email,password,options:{data:{full_name},emailRedirectTo:location.origin+'/'}});
         if(error && error.code!=='user_already_exists') throw Error();
@@ -285,36 +267,36 @@ export default function start(config){
       closeAuthModal();
       showToast('Signed in successfully.');
     } catch {
-      field('authPassword').value = '';
-      field('authConfirm').value='';
-      field('authSubtitle').textContent='Unable to complete request. Check your connection, credentials and password requirements.';
+      set('authPassword','value','');
+      set('authConfirm','value','');
+      set('authSubtitle','text','Unable to complete request. Check your connection, credentials and password requirements.');
     } finally {
       busy = false;
-      field('authSubmitBtn').disabled = !storeConfigured;
-      if(submittedMode===mode)field('authSubmitBtn').textContent=modes[mode][2];
+      set('authSubmitBtn','disabled',!storeConfigured);
+      if(submittedMode===mode)set('authSubmitBtn','text',modes[mode][2]);
     }
   }
 
   async function openDashboardModal() {
     if(!await verifyCustomer()) return openAuthModal();
-    document.getElementById('dashUserName').textContent = currentUser.full_name || currentUser.email.split('@')[0];
-    document.getElementById('dashUserEmail').textContent = currentUser.email;
-    document.getElementById('dashUserAvatar').textContent = (currentUser.full_name || currentUser.email).charAt(0).toUpperCase();
-    document.getElementById('updateProfileName').value = currentUser.full_name || '';
-    field('robloxName').value=currentUser.roblox
-    field('profileContact').value=currentUser.contact
-    field('promos').checked=currentUser.promos
-    field('verifiedEmail').textContent=currentUser.verified?'Email verified':'Confirmation pending'
+    set('dashUserName','text',currentUser.full_name || currentUser.email.split('@')[0]);
+    set('dashUserEmail','text',currentUser.email);
+    set('dashUserAvatar','text',(currentUser.full_name || currentUser.email).charAt(0).toUpperCase());
+    set('updateProfileName','value',currentUser.full_name || '');
+    set('robloxName','value',currentUser.roblox)
+    set('profileContact','value',currentUser.contact)
+    set('promos','checked',currentUser.promos)
+    set('verifiedEmail','text',currentUser.verified?'Email verified':'Confirmation pending')
     Activity.start()
 
-    const countEl = document.getElementById('wishlistCountDash');
-    if(countEl) countEl.textContent = wishlist.length;
+    const countEl = 'wishlistCountDash';
+    set(countEl,'text',wishlist.length);
 
     switchDashTab('orders');
-    document.getElementById('dashboardModal').style.display = 'flex';
+    set('dashboardModal','display','flex');
   }
 
-  function closeDashboardModal() { document.getElementById('dashboardModal').style.display = 'none'; }
+  function closeDashboardModal() { set('dashboardModal','display','none'); }
 
   function switchDashTab(tab) {
     publishView('tab',tab)
@@ -324,7 +306,7 @@ export default function start(config){
   }
 
   function loadUserWishlistDetails() {
-    field('wishlistCountDash').textContent=wishlist.length
+    set('wishlistCountDash','text',wishlist.length)
     const products = accounts.filter(a=>wishlist.includes(a.id)).map(acc=>{
       const game = normalizeGame(acc.game);
       let detailsText = "";
@@ -348,16 +330,16 @@ export default function start(config){
   async function handleUpdateProfile(event) {
     event.preventDefault();
     const id = currentUser?.id;
-    const full_name = field('updateProfileName').value.trim();
-    const password = field('updateProfilePassword').value;
-    const current = field('currentPassword').value;
-    const repeated=field('profileConfirm').value;
-    field('profileConfirm').value='';
+    const full_name = read('updateProfileName').value.trim();
+    const password = read('updateProfilePassword').value;
+    const current = read('currentPassword').value;
+    const repeated=read('profileConfirm').value;
+    set('profileConfirm','value','');
     if(password!==repeated || password.length>128)return alert('Check your new password and confirmation.');
-    field('currentPassword').value = field('updateProfilePassword').value = '';
+    set('currentPassword','value',set('updateProfilePassword','value',''));
     try {
       if(!id || !full_name || full_name.length>80 || !await verifyCustomer() || currentUser.id!==id) throw Error();
-      const update = {data:{full_name,roblox:field('robloxName').value.trim(),contact:field('profileContact').value.trim(),promos:field('promos').checked}};
+      const update = {data:{full_name,roblox:read('robloxName').value.trim(),contact:read('profileContact').value.trim(),promos:read('promos').checked}};
       if(password){
         if(!current || password.length<12) throw Error();
         const {data,error} = await auth.signInWithPassword({email:currentUser.email,password:current});
@@ -365,7 +347,7 @@ export default function start(config){
         update.password = password;
       }
       if((await auth.updateUser(update)).error || !await verifyCustomer()) throw Error();
-      field('dashUserName').textContent = currentUser.full_name;
+      set('dashUserName','text',currentUser.full_name);
       showToast('Profile updated.');
     } catch { alert('Profile update failed. Check your session and password requirements.'); }
   }
@@ -383,14 +365,14 @@ export default function start(config){
   }
 
   async function preferences(save){
-    const btn=field('saveAlerts'), orders=field('notifyOrders'), support=field('notifySupport');
-    btn.disabled=true;
-    const {data,error}=await supabaseClient.rpc('kez_preferences',save?{p_orders:orders.checked,p_support:support.checked}:{});
+    const btn='saveAlerts', orders='notifyOrders', support='notifySupport';
+    set(btn,'disabled',true);
+    const {data,error}=await supabaseClient.rpc('kez_preferences',save?{p_orders:read(orders).checked,p_support:read(support).checked}:{});
     if(!error && data){
-      orders.checked=data.orders;support.checked=data.support;
-      btn.disabled=false;
+      set(orders,'checked',data.orders);set(support,'checked',data.support);
+      set(btn,'disabled',false);
     }
-    field('alertsNote').textContent=error?'Preferences unavailable. Reopen to retry.':(save?'Saved. ':'')+'Security emails are always enabled.';
+    set('alertsNote','text',error?'Preferences unavailable. Reopen to retry.':(save?'Saved. ':'')+'Security emails are always enabled.');
   }
 
   function reportCustomerPayment(code) {
@@ -458,13 +440,13 @@ export default function start(config){
         .eq('key', 'site_announcement')
         .single();
 
-      const modalEl = document.getElementById('announcementModal');
-      const textEl = document.getElementById('announcementTextContent');
+      const modalEl = 'announcementModal';
+      const textEl = 'announcementTextContent';
       if (data && data.value) {
-        textEl.textContent = data.value;
-        modalEl.style.display = 'flex';
+        set(textEl,'text',data.value);
+        set(modalEl,'display','flex');
       } else {
-        modalEl.style.display = 'none';
+        set(modalEl,'display','none');
       }
     } catch (err) {
       console.error('Error loading announcement:', err);
@@ -472,7 +454,7 @@ export default function start(config){
   }
 
   function closeAnnouncementModal() {
-    document.getElementById('announcementModal').style.display = 'none';
+    set('announcementModal','display','none');
   }
 
   async function checkShopAvailability() {
@@ -484,24 +466,18 @@ export default function start(config){
         .single();
 
       const status = data ? data.value : 'online';
-      const badge = document.getElementById('onlineBadgeContainer');
-      const dot = document.getElementById('onlineDot');
-      const text = document.getElementById('onlineText');
+      const badge = 'onlineBadgeContainer';
+      const dot = 'onlineDot';
+      const text = 'onlineText';
 
       if(status === 'offline' || status === 'Offline & Ready' || status === 'Offline') {
-        badge.style.color = '#ff5f56';
-        badge.style.borderColor = 'rgba(255,95,92,0.25)';
-        badge.style.background = 'rgba(255,95,92,0.08)';
-        dot.style.background = '#ff5f56';
-        dot.style.boxShadow = '0 0 8px #ff5f56';
-        text.textContent = 'OFFLINE (MESSAGE ONLY)';
+        set(badge,'style',{color:'#ff5f56',borderColor:'rgba(255,95,92,0.25)',background:'rgba(255,95,92,0.08)'})
+        set(dot,'style',{background:'#ff5f56',boxShadow:'0 0 8px #ff5f56'})
+        set(text,'text','OFFLINE (MESSAGE ONLY)');
       } else {
-        badge.style.color = 'var(--green-light)';
-        badge.style.borderColor = 'rgba(0,213,100,0.25)';
-        badge.style.background = 'var(--green-soft)';
-        dot.style.background = 'var(--green-light)';
-        dot.style.boxShadow = '0 0 8px var(--green-light)';
-        text.textContent = 'ONLINE & READY';
+        set(badge,'style',{color:'var(--green-light)',borderColor:'rgba(0,213,100,0.25)',background:'var(--green-soft)'})
+        set(dot,'style',{background:'var(--green-light)',boxShadow:'0 0 8px var(--green-light)'})
+        set(text,'text','ONLINE & READY');
       }
     } catch (err) {
       console.error('Error loading shop status:', err);
@@ -515,14 +491,14 @@ export default function start(config){
       localStorage.setItem('site_visitor_count', count);
       sessionStorage.setItem('has_counted', 'true');
     }
-    document.getElementById('visitorCount').textContent = count.toLocaleString();
+    set('visitorCount','text',count.toLocaleString());
   }
 
   function updateLiveClock() {
     const now = new Date();
     const timeString = now.toTimeString().split(' ')[0];
-    const updateTimeEl = document.getElementById('updateTime');
-    if(updateTimeEl) updateTimeEl.textContent = timeString;
+    const updateTimeEl = 'updateTime';
+    set(updateTimeEl,'text',timeString);
   }
 
   function openCheckoutModal(itemId) {
@@ -530,65 +506,64 @@ export default function start(config){
     if(!account) return;
 
     selectedCheckoutItem = { listing_type:account.listing_type,unitPrice:Number(account.price),id: account.id, price: formatPrice(account.price), game: account.game };
-    document.getElementById("checkoutItemId").textContent = account.id;
-    document.getElementById("checkoutItemPrice").textContent = formatPrice(account.price);
+    set("checkoutItemId",'text',account.id);
+    set("checkoutItemPrice",'text',formatPrice(account.price));
 
     Stock.open(account);
-    const previewContainer = document.getElementById("checkoutItemPreviewContent");
+
     const game = normalizeGame(account.game);
     publishView('overview',productView(account));
     const isDigital = game === 'digital goods';
-    field('checkoutModal').classList.toggle('digital-checkout',isDigital);
+    set('checkoutModal','className','modal-overlay'+(isDigital?' digital-checkout':''))
     switchCheckoutMode('onsite');
-    document.getElementById("onSiteOrderForm").reset();
-    document.getElementById("modeOnSite").style.display = "block";
-    document.getElementById("modeFb").style.display = "none";
-    document.getElementById("orderSuccessView").style.display = "none";
-    document.getElementById("checkoutModal").style.display = "flex";
-    if (isDigital||Stock.item(account)) previewContainer.closest(".modal-box").scrollTop = 0;
+    resetFormFields('onSiteOrderForm');
+
+    set("orderSuccessView",'display',"none");
+    set("checkoutModal",'display',"flex");
+    if(isDigital||Stock.item(account))set('checkoutBox','scrollRequest',{block:'start'})
   }
 
   function closeCheckoutModal() {
-    const modal = document.getElementById("checkoutModal");
-    modal.style.display = "none";
-    modal.classList.remove("digital-checkout");
+    const modal = "checkoutModal";
+    set(modal,'display',"none");
+    set('checkoutModal','className','modal-overlay')
   }
 
   function switchCheckoutMode(mode) {
-    field('orderSuccessView').style.display = 'none'
+    set('orderSuccessView','display','none')
     publishView('checkoutMode',mode)
   }
 
   function openImageModal(url) {
-    const modal = document.getElementById("imageModal");
-    const modalImg = document.getElementById("modalFullImage");
+    const modal = "imageModal";
+    const modalImg = "modalFullImage";
     const safe=StoreControls.productURL(url)
     if(!safe)return
-    modalImg.src = safe;
-    modal.style.display = "flex";
+    set(modalImg,'src',safe);
+    set(modal,'display',"flex");
   }
 
   function closeImageModal() {
-    document.getElementById("imageModal").style.display = "none";
+    set("imageModal",'display',"none");
   }
 
   let checkoutAttempt;
   async function submitOnSiteOrder(event) {
     event.preventDefault();
-    const submit = document.getElementById('placeOrderBtn');
-    if (submit.disabled||Stock.item(selectedCheckoutItem)&&!Stock.update()) return;
+    const submit = 'placeOrderBtn';
+    if (read(submit).disabled||Stock.item(selectedCheckoutItem)&&!Stock.update()) return;
     const payload = {
-      ...(Stock.item(selectedCheckoutItem)?{quantity:Number(field('units').value),unitPrice:selectedCheckoutItem.unitPrice}:{}),
+      ...(Stock.item(selectedCheckoutItem)?{quantity:Number(read('units').value),unitPrice:selectedCheckoutItem.unitPrice}:{}),
       op:'checkout', item:String(selectedCheckoutItem.id),
-      name:document.getElementById('orderBuyerName').value.trim(),
-      contact:document.getElementById('orderContact').value.trim(),
-      payment:document.getElementById('orderPaymentMethod').value
+      name:read('orderBuyerName').value.trim(),
+      contact:read('orderContact').value.trim(),
+      payment:read('orderPaymentMethod').value
     };
     const fingerprint = JSON.stringify(payload);
     if (checkoutAttempt?.fingerprint !== fingerprint) checkoutAttempt = {fingerprint, request:crypto.randomUUID()};
     let uniqueOrderCode;
-    submit.disabled = true;
-    Stock.lock(true);submit.textContent = 'SUBMITTING…';
+    set(submit,'disabled',true);
+    Stock.lock(true);set(submit,'text','SUBMITTING…');
     try {
       const result = SandboxStore.enabled?await SandboxStore.checkout(payload,checkoutAttempt.request):await Support.call({...payload, request:checkoutAttempt.request});
       if(!result.code)throw Error('Check order history before retrying.')
@@ -597,23 +572,23 @@ export default function start(config){
         checkoutAttempt=null;loadAccounts()
         throw Error('Check order '+result.code+' in your history before paying. This reservation is no longer active.')
       }
-      if(result.expires)field('holdReceipt').textContent=result.quantity+' units · '+result.total+' · '+result.state+' until '+new Date(result.expires).toLocaleString()
-      field('quantityBox').hidden=true
+      if(result.expires)set('holdReceipt','text',result.quantity+' units · '+result.total+' · '+result.state+' until '+new Date(result.expires).toLocaleString())
+      set('quantityBox','hidden',true)
       loadAccounts();
       checkoutAttempt = null;
     } catch (err) {
       alert(err.message);
       return;
     } finally {
-      submit.disabled = false;
-      Stock.lock(false);if(Stock.item(selectedCheckoutItem))Stock.update();submit.textContent = SandboxStore.enabled?'PLACE TEST ORDER':'SUBMIT ORDER';
+      set(submit,'disabled',false);
+      Stock.lock(false);if(Stock.item(selectedCheckoutItem))Stock.update();set(submit,'text',SandboxStore.enabled?'PLACE TEST ORDER':'SUBMIT ORDER');
     }
 
     showToast(`Order created successfully! Code: ${uniqueOrderCode}`, '🎉');
 
     publishView('checkoutMode','success');
-    document.getElementById("successOrderCode").textContent = uniqueOrderCode;
-    document.getElementById("orderSuccessView").style.display = "block";
+    set("successOrderCode",'text',uniqueOrderCode);
+    set("orderSuccessView",'display',"block");
   }
 
   function normalizeGame(game){ return String(game || "").trim().toLowerCase().replace(/\s+/g, " "); }
@@ -658,14 +633,14 @@ export default function start(config){
   }
 
   function handleSearchInput() {
-    const input = document.getElementById("searchInput");
-    const val = input.value.trim().toLowerCase();
-    const clearBtn = document.getElementById("clearButton");
-    clearBtn.style.display = val !== "" ? "flex" : "none";
+    const input = "searchInput";
+    const val = read(input).value.trim().toLowerCase();
+    const clearBtn = "clearButton";
+    set(clearBtn,'display',val !== "" ? "flex" : "none");
 
-    const dropdown = document.getElementById("suggestionsDropdown");
+    const dropdown = "suggestionsDropdown";
     if(!val || accounts.length === 0) {
-      dropdown.style.display = "none";
+      set(dropdown,'display',"none");
       return;
     }
 
@@ -679,35 +654,30 @@ export default function start(config){
     }).slice(0, 5);
 
     if(matches.length === 0) {
-      dropdown.style.display = "none";
+      set(dropdown,'display',"none");
       return;
     }
 
     publishView('suggestions',matches)
-    dropdown.style.display = "block";
+    set(dropdown,'display',"block");
   }
 
   function selectSuggestion(id) {
-    document.getElementById("searchInput").value = id;
-    document.getElementById("suggestionsDropdown").style.display = "none";
+    set("searchInput",'value',id);
+    set("suggestionsDropdown",'display',"none");
     searchAccounts();
   }
 
   function clearSearch(){
-    const input = document.getElementById("searchInput");
-    input.value = "";
+    const input = "searchInput";
+    set(input,'value',"");
     currentSearch = "";
-    document.getElementById("clearButton").style.display = "none";
-    document.getElementById("suggestionsDropdown").style.display = "none";
+    set("clearButton",'display',"none");
+    set("suggestionsDropdown",'display',"none");
     applyFilters();
   }
 
-  document.addEventListener("click", function(e) {
-    if(!e.target.closest('.search-box')) {
-      const dropdown = document.getElementById("suggestionsDropdown");
-      if(dropdown) dropdown.style.display = "none";
-    }
-  });
+
 
   function matchesSmartSearch(account, query){
     const normalized = normalizeSearchText(query);
@@ -738,16 +708,16 @@ export default function start(config){
   function changePage(page) {
     currentPage = page;
     renderAccounts();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    set('appearance','scrollTop',{})
   }
 
   function updateCategoryCounts() {
-    document.getElementById("countAll").textContent = accounts.length;
-    document.getElementById("countEgg").textContent = accounts.filter(a => normalizeGame(a.game) === "steal an egg").length;
-    document.getElementById("countBrainrot").textContent = accounts.filter(a => normalizeGame(a.game) === "steal a brainrot").length;
-    document.getElementById("countBlox").textContent = accounts.filter(a => normalizeGame(a.game) === "blox fruits").length;
-    document.getElementById("countMinecraft").textContent = accounts.filter(a => normalizeGame(a.game) === "minecraft").length;
-    document.getElementById("countDigital").textContent = accounts.filter(a => normalizeGame(a.game) === "digital goods").length;
+    set("countAll",'text',accounts.length);
+    set("countEgg",'text',accounts.filter(a => normalizeGame(a.game) === "steal an egg").length);
+    set("countBrainrot",'text',accounts.filter(a => normalizeGame(a.game) === "steal a brainrot").length);
+    set("countBlox",'text',accounts.filter(a => normalizeGame(a.game) === "blox fruits").length);
+    set("countMinecraft",'text',accounts.filter(a => normalizeGame(a.game) === "minecraft").length);
+    set("countDigital",'text',accounts.filter(a => normalizeGame(a.game) === "digital goods").length);
   }
 
   function applyFilters(){
@@ -766,18 +736,17 @@ export default function start(config){
   }
 
   function searchAccounts(){
-    const input = document.getElementById("searchInput");
-    currentSearch = input.value.trim();
-    document.getElementById("suggestionsDropdown").style.display = "none";
+    const input = "searchInput";
+    currentSearch = read(input).value.trim();
+    set("suggestionsDropdown",'display',"none");
     applyFilters();
   }
 
-  document.getElementById("searchInput").addEventListener("keydown", function(event){ if(event.key === "Enter") searchAccounts(); });
 
-  function selectCategory(category, button){
+
+  function selectCategory(category){
     currentCategory = category;
-    document.querySelectorAll(".category-btn").forEach(btn => btn.classList.remove("active"));
-    button.classList.add("active");
+    set('filters','category',category)
     applyFilters();
   }
 
@@ -793,7 +762,7 @@ export default function start(config){
 
   async function loadAccounts(){
     if(SandboxStore.enabled){
-      try{await SandboxStore.refresh()}catch{field('tickerText').textContent='Inventory sandbox unavailable or expired. No live checkout.'}
+      try{await SandboxStore.refresh()}catch{set('tickerText','text','Inventory sandbox unavailable or expired. No live checkout.')}
       return
     }
     const [{data}]=await Promise.all([supabaseClient.from('accounts').select('*'),Stock.refresh()]);
@@ -821,22 +790,37 @@ export default function start(config){
   checkShopAvailability();
   setupVisitorCounter();
 
-  if(storeConfigured){
+  function connect(){
+    const {data:{subscription}}=auth.onAuthStateChange(event=>{
+      if(event==='SIGNED_OUT')clearCustomer()
+      if(event==='TOKEN_REFRESHED')setTimeout(verifyCustomer,0)
+    })
     let stockTimer
-    supabaseClient.channel('kez-stock').on('broadcast',{event:'refresh'},()=>{
+    const channel=storeConfigured&&supabaseClient.channel('kez-stock').on('broadcast',{event:'refresh'},()=>{
       if(!stockTimer)stockTimer=setTimeout(()=>{stockTimer=null;loadAccounts()},1200)
     }).subscribe()
+    const clock=setInterval(updateLiveClock,1000)
+    const refresh=setInterval(()=>{
+      loadAccounts()
+      loadLatestVouches()
+      checkShopAvailability()
+    },30000)
+    const holds=SandboxStore.enabled&&setInterval(SandboxStore.checkPending,5000)
+    return ()=>{
+      clearInterval(clock)
+      clearInterval(refresh)
+      clearInterval(holds)
+      clearTimeout(stockTimer)
+      if(channel)supabaseClient.removeChannel(channel)
+      subscription.unsubscribe()
+      Activity.stop()
+      Support.stop()
+    }
   }
-  setInterval(updateLiveClock, 1000);
-
-  setInterval(() => {
-    loadAccounts();
-    loadLatestVouches();
-    checkShopAvailability();
-  }, 30000);
 
   return {
-    shopServices:{Activity,Stock,Support},selectSuggestion,
+    connect,
+    shopServices:{Activity,Stock,Support,SandboxStore},selectSuggestion,
     closeAuthModal,
     handleAuthSubmit,
     showForgotPasswordView,

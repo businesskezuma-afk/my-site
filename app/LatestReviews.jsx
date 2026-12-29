@@ -1,4 +1,5 @@
 'use client'
+
 import {useStoreView} from './useStoreView'
 
 export default function LatestReviews(){

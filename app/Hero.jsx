@@ -1,3 +1,4 @@
+import {Control} from './Control'
 export default function Hero() {
   return (
 <div className="hero-showcase">
@@ -7,14 +8,14 @@ export default function Hero() {
     <p>Find available Roblox, Minecraft, and Digital Accounts quickly and easily.</p>
     <a className="hero-cta" href="#catalog">Browse marketplace →</a>
     <div className="status-badges-row">
-      <div id="onlineBadgeContainer" className="online-badge">
-        <span id="onlineDot" className="online-dot"></span>
-        <span id="onlineText">ONLINE & READY</span>
-      </div>
+      <Control as="div" id="onlineBadgeContainer" className="online-badge">
+        <Control as="span" id="onlineDot" className="online-dot"></Control>
+        <Control as="span" id="onlineText">ONLINE & READY</Control>
+      </Control>
       <div className="live-status">
         <span className="live-dot"></span>
         <span>LIVE INVENTORY</span>
-        <span className="live-time">• UPDATED <span id="updateTime">--:--:--</span></span>
+        <span className="live-time">• UPDATED <Control as="span" id="updateTime">--:--:--</Control></span>
       </div>
     </div>
   </div>

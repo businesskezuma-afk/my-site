@@ -1,4 +1,6 @@
 'use client'
+import {useField} from './Control'
+
 
 import { useServices } from './Runtime'
 import { useStoreView } from './useStoreView'
@@ -90,6 +92,7 @@ export function Catalog() {
 }
 
 export function Overview() {
+  const current=useField('liveBadge').stock
   const product=useStoreView('overview',null)
   const a=product?.account
   return <div id="checkoutItemPreviewContent">
@@ -97,7 +100,7 @@ export function Overview() {
       <Thumbnail url={a.image_url} overview/>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
         <span className="game-badge" style={{maxWidth:'100%'}}>{a.game}</span>
-        {product.item?<Badge stock={product.stock}/>:<span className="available-badge">AVAILABLE</span>}
+        {product.item?<Badge stock={current||product.stock}/>:<span className="available-badge">AVAILABLE</span>}
       </div>
       <div style={{fontSize:13,fontWeight:900,color:'var(--text)',marginBottom:10}}>ID: {a.id}</div>
       <Details product={product} overview/>

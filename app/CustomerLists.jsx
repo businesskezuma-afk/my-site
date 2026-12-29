@@ -1,22 +1,13 @@
 'use client'
+import {useField} from './Control'
+
 
 import { useServices } from './Runtime'
-import { useLayoutEffect, useRef, useState } from 'react'
+import {OrderTools} from './OrderTools'
+import { useState } from 'react'
 import { useStoreView } from './useStoreView'
 import { Badge } from './Catalog'
 
-function OrderTools({order}) {
-  const services=useServices()
-  const slot = useRef(null)
-  useLayoutEffect(() => {
-    const node = slot.current
-    const {Stock, Activity} = services.shopServices
-    Stock.history(node, order)
-    Activity.order(node, order)
-    return () => node.replaceChildren()
-  }, [order])
-  return <div ref={slot} style={{display:'contents'}}/>
-}
 
 function ReportPayment({order}) {
   const services=useServices()
@@ -37,10 +28,11 @@ function ReportPayment({order}) {
 }
 
 export function Orders() {
+  const {filter}=useField('activity')
   const {rows, message} = useStoreView('orders', {rows:[]})
   return <div id="userOrdersList" style={{maxHeight:280,overflowY:'auto',display:'flex',flexDirection:'column',gap:8}}>
     {message && <div role="status" style={{color:'var(--muted)',fontSize:11,textAlign:'center',padding:20}}>{message}</div>}
-    {rows.map(order => <div className="chat-order-card" style={{margin:0}} key={order.order_id}>
+    {rows.filter(o=>!filter||filter.includes(o.order_id)).map(order => <div className="chat-order-card" style={{margin:0}} key={order.order_id}>
       <div className="chat-order-header">
         <span className="chat-order-title">{order.game}</span>
         <span className="chat-order-code">{order.order_id}</span>

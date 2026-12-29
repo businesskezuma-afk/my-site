@@ -1,3 +1,4 @@
+import {read,patch,set,resetFormFields} from './fields.js'
 import {publishView} from './views'
 import {createClient} from '@supabase/supabase-js'
 import {createBackend} from './backend'
@@ -31,40 +32,27 @@ export default function start(config){
     const lab=SandboxStore.enabled
     const supabaseClient = lab ? SandboxStore.admin(createClient) : marketplaceClient(createClient, supabaseUrl, supabaseKey, true);
 
-    let allOrdersData = [];
+    let initialized=false,allOrdersData = [];
     async function refreshMail(retry_id=null){
-      const body=document.getElementById('mailRows'), note=document.getElementById('mailNote');
-      body.replaceChildren();note.textContent='Checking deliveries…';
-      if(!await verifiedAdmin(supabaseClient)){note.textContent='Staff access required.';return;}
+      const note='mailNote'
+      set('delivery','rows',[]);set(note,'text','Checking deliveries…')
+      if(!await verifiedAdmin(supabaseClient)){set(note,'text','Staff access required.');return;}
       const {data,error}=await supabaseClient.rpc('kez_mail_admin',{retry_id});
-      if(error){note.textContent='Unable to load or retry this delivery.';return;}
-      const failed=document.getElementById('failedOnly').checked;
-      for(const item of data){
-        if(failed&&!['failed','delayed','bounced','complained','review','suppressed'].includes(item.state))continue;
-        const row=body.insertRow();
-        for(const value of [new Date(item.created_at).toLocaleString(),item.kind,item.recipient,item.state,item.attempts])
-          row.insertCell().textContent=value;
-        const cell=row.insertCell();
-        if(item.retryable){
-          const retry=document.createElement('button');
-          retry.className='btn';retry.textContent='Retry';
-          retry.onclick=()=>{retry.disabled=true;refreshMail(item.id)};
-          cell.append(retry);
-        }
-      }
-      note.textContent='Latest 100 transactional events. Preview delivery is redirected to the test inbox.';
+      if(error){set(note,'text','Unable to load or retry this delivery.');return;}
+      const failed=read('failedOnly').checked;
+      set('delivery','rows',data.filter(item=>!failed||['failed','delayed','bounced','complained','review','suppressed'].includes(item.state)))
+      set(note,'text','Latest 100 transactional events. Preview delivery is redirected to the test inbox.');
     }
 
-    const staffEl=id=>document.getElementById(id);
     let pendingFactor=null, checkingLogin=false;
     function resetFactor(){
       pendingFactor=null;
-      staffEl('staffCode').value='';
-      staffEl('staffQR').removeAttribute('src');
-      staffEl('staffQR').hidden=true;
-      staffEl('staffMfa').hidden=true;
-      staffEl('staffPassword').hidden=false;
-      staffEl('staffNotice').textContent='';
+      set('staffCode','value','');
+      set('staffQR','src',undefined);
+      set('staffQR','hidden',true);
+      set('staffMfa','hidden',true);
+      set('staffPassword','hidden',false);
+      set('staffNotice','text','');
     }
     async function startFactor(user){
       if(!user?.email_confirmed_at || (!lab &&
@@ -76,65 +64,65 @@ export default function start(config){
       const existing=factors.data.totp.find(f=>f.status==='verified');
       if(existing){
         pendingFactor=existing.id;
-        staffEl('staffHint').textContent='Enter the current code from your authenticator app.';
+        set('staffHint','text','Enter the current code from your authenticator app.');
       }else{
         if(factors.data.all.some(f=>f.status==='verified'))throw Error();
         const setup=await mfa.enroll({factorType:'totp',issuer:'KEZRBLX',friendlyName:'KEZRBLX '+crypto.randomUUID().slice(0,8)});
         if(setup.error)throw Error();
         pendingFactor=setup.data.id;
-        staffEl('staffQR').src=setup.data.totp.qr_code;
-        staffEl('staffQR').hidden=false;
-        staffEl('staffHint').textContent='Scan this private QR code with your authenticator app. Keep it private and enter the code below.';
+        set('staffQR','src',setup.data.totp.qr_code);
+        set('staffQR','hidden',false);
+        set('staffHint','text','Scan this private QR code with your authenticator app. Keep it private and enter the code below.');
       }
-      staffEl('adminPassword').value='';
-      staffEl('staffPassword').hidden=true;
-      staffEl('staffMfa').hidden=false;
-      staffEl('staffCode').focus();
+      set('adminPassword','value','');
+      set('staffPassword','hidden',true);
+      set('staffMfa','hidden',false);
+      set('staffCode','focusRequest',{});
     }
     async function cancelFactor(){
-      const incomplete=staffEl('staffQR').hidden ? null : pendingFactor;
+      const incomplete=read('staffQR').hidden ? null : pendingFactor;
       resetFactor();
       if(incomplete){
         try{await supabaseClient.auth.mfa.unenroll({factorId:incomplete})}
-        catch{staffEl('staffNotice').textContent='Setup interrupted. Sign in again.'}
+        catch{set('staffNotice','text','Setup interrupted. Sign in again.')}
       }
       await supabaseClient.auth.signOut({scope:'local'});
     }
-    staffEl('cancelStaff').onclick=cancelFactor;
-    staffEl('staffMfa').onsubmit=async event=>{
+    set('cancelStaff','onClick',cancelFactor);
+    set('staffMfa','onSubmit',async event=>{
       event.preventDefault();
-      const code=staffEl('staffCode').value;
+      const code=read('staffCode').value;
       if(checkingLogin || !pendingFactor || !/^\d{6}$/.test(code))return;
       checkingLogin=true;
-      staffEl('verifyStaff').disabled=staffEl('cancelStaff').disabled=true;
-      staffEl('staffNotice').textContent='Verifying…';
-      staffEl('staffCode').value='';
+      set('verifyStaff','disabled',set('cancelStaff','disabled',true));
+      set('staffNotice','text','Verifying…');
+      set('staffCode','value','');
       try{
         const result=await supabaseClient.auth.mfa.challengeAndVerify({factorId:pendingFactor,code});
         if(result.error)throw Error();
         resetFactor();
         if(!await checkSession()){
           await cancelFactor();
-          staffEl('staffNotice').textContent='Staff access unavailable. Contact the store owner.';
+          set('staffNotice','text','Staff access unavailable. Contact the store owner.');
         }
       }catch{
-        staffEl('staffNotice').textContent='Verification failed. Check your code and try again.';
-        staffEl('staffCode').focus();
+        set('staffNotice','text','Verification failed. Check your code and try again.');
+        set('staffCode','focusRequest',{});
       }finally{
         checkingLogin=false;
-        staffEl('verifyStaff').disabled=staffEl('cancelStaff').disabled=false;
+        set('verifyStaff','disabled',set('cancelStaff','disabled',false));
       }
-    };
+    });
     async function checkSession() {
       const allowed = lab ? await SandboxStore.manage('list').then(Array.isArray,()=>false) : await verifiedAdmin(supabaseClient);
-      document.getElementById('loginOverlay').style.display = allowed ? 'none' : 'flex';
-      document.getElementById('adminContent').style.display = allowed ? 'block' : 'none';
-      if (allowed && !document.getElementById('overview').dataset.ready) {
-        document.getElementById('overview').dataset.ready='yes';
+      set('loginOverlay','display',allowed ? 'none' : 'flex');
+      set('adminContent','display',allowed ? 'block' : 'none');
+      if (allowed && !initialized) {
+        initialized='yes';
         if(lab){SandboxStore.showStock();await loadInventoryAdmin()}else {Operations.init();loadAdminData();}
         const {data}=await supabaseClient.auth.getUser();
-        document.getElementById('staffEmail').textContent=data.user?.email||'';
-      } else if(!allowed && document.getElementById('overview').dataset.ready) location.reload();
+        set('staffEmail','text',data.user?.email||'');
+      } else if(!allowed && initialized) location.reload();
       if(!allowed && !lab && await verifiedAdmin(supabaseClient,'support_admin')){location.replace('admin-chat.html');return true;}
       return allowed;
     }
@@ -144,12 +132,12 @@ export default function start(config){
       if(checkingLogin || pendingFactor)return;
       checkingLogin=true;
       resetFactor();
-      const email = document.getElementById('adminEmail').value.trim();
-      const password = document.getElementById('adminPassword').value;
-      const btn = document.getElementById('loginBtn');
+      const email = read('adminEmail').value.trim();
+      const password = read('adminPassword').value;
+      const btn = 'loginBtn';
 
-      btn.textContent = "LOGGING IN...";
-      btn.disabled = true;
+      set(btn,'text',"LOGGING IN...");
+      set(btn,'disabled',true);
 
       try {
         const { data, error } = await supabaseClient.auth.signInWithPassword({
@@ -163,9 +151,9 @@ export default function start(config){
         await cancelFactor();
         alert("Staff login unavailable or access denied.");
       } finally {
-        document.getElementById('adminPassword').value = '';
-        btn.textContent = "LOG IN";
-        btn.disabled = false;
+        set('adminPassword','value','');
+        set(btn,'text',"LOG IN");
+        set(btn,'disabled',false);
         checkingLogin=false;
       }
     }
@@ -175,12 +163,7 @@ export default function start(config){
       location.reload();
     }
 
-    supabaseClient.auth.onAuthStateChange(event=>{
-      if(event==='SIGNED_OUT'){
-        resetFactor();
-        if(staffEl('adminContent').style.display==='block')location.reload();
-      }
-    });
+
     checkSession();
 
     async function updateShopStatus(value){
@@ -189,9 +172,9 @@ export default function start(config){
     }
     async function loadShopStatus(){
       const {data,error}=await supabaseClient.from('settings').select('value').eq('key','shop_status').maybeSingle();
-      const select=document.getElementById('shopStatusSelect');
-      select.disabled=!!error;
-      select.value=data?.value||'online';
+      const select='shopStatusSelect';
+      set(select,'disabled',!!error);
+      set(select,'value',data?.value||'online');
     }
     async function loadBannerAdmin() {
       try {
@@ -202,7 +185,7 @@ export default function start(config){
           .single();
 
         if (data) {
-          document.getElementById('bannerInput').value = data.value || '';
+          set('bannerInput','value',data.value || '');
         }
       } catch(err) {
         console.error(err);
@@ -210,7 +193,7 @@ export default function start(config){
     }
 
     async function saveBanner() {
-      const text = document.getElementById('bannerInput').value.trim();
+      const text = read('bannerInput').value.trim();
       const { error } = await supabaseClient
         .from('settings')
         .upsert({ key: 'site_announcement', value: text },{onConflict:'key'});
@@ -224,24 +207,24 @@ export default function start(config){
 
 
     function toggleGameFields() {
-      const game = document.getElementById('itemGame').value;
-      document.getElementById('bloxFruitsFields').style.display = (game === 'Blox Fruits') ? 'block' : 'none';
-      document.getElementById('brainrotFields').style.display = (game === 'Steal A Brainrot') ? 'block' : 'none';
-      document.getElementById('eggFields').style.display = (game === 'Steal An Egg') ? 'block' : 'none';
-      document.getElementById('minecraftFields').style.display = (game === 'Minecraft') ? 'block' : 'none';
-      document.getElementById('digitalGoodsFields').style.display = (game === 'Digital Goods') ? 'block' : 'none';
+      const game = read('itemGame').value;
+      set('bloxFruitsFields','display',(game === 'Blox Fruits') ? 'block' : 'none');
+      set('brainrotFields','display',(game === 'Steal A Brainrot') ? 'block' : 'none');
+      set('eggFields','display',(game === 'Steal An Egg') ? 'block' : 'none');
+      set('minecraftFields','display',(game === 'Minecraft') ? 'block' : 'none');
+      set('digitalGoodsFields','display',(game === 'Digital Goods') ? 'block' : 'none');
     }
 
     function calculateDiscountPreview() {
-      const basePrice = parseFloat(document.getElementById('itemPrice').value) || 0;
-      const discountPct = parseFloat(document.getElementById('itemDiscountPercent').value) || 0;
+      const basePrice = parseFloat(read('itemPrice').value) || 0;
+      const discountPct = parseFloat(read('itemDiscountPercent').value) || 0;
 
       let finalPrice = basePrice;
       if (discountPct > 0 && discountPct <= 100) {
         finalPrice = Math.round(basePrice - (basePrice * (discountPct / 100)));
       }
 
-      document.getElementById('previewDiscountedPrice').textContent = "₱" + finalPrice.toLocaleString("en-PH");
+      set('previewDiscountedPrice','text',"₱" + finalPrice.toLocaleString("en-PH"));
     }
 
     async function loadAdminData() {
@@ -282,9 +265,9 @@ export default function start(config){
     }
 
     function filterOrdersAdmin() {
-      const query = document.getElementById('orderSearchInput').value.trim().toLowerCase();
-      const state=document.getElementById('orderFilter').value;
-      const report=document.getElementById('paymentFilter').value;
+      const query = read('orderSearchInput').value.trim().toLowerCase();
+      const state=read('orderFilter').value;
+      const report=read('paymentFilter').value;
       renderOrdersTable(allOrdersData.filter(o=>(!report||report===o.report)&&(!state||state===o.status)&&[o.order_id,o.customer_name,o.item_id,o.payment_method].join(' ').toLowerCase().includes(query)));
     }
 
@@ -334,27 +317,28 @@ export default function start(config){
       const {data,error}=await supabaseClient.from('vouches').select('id,customer_name,game,rating,feedback,status,date_added,image_url,staff_response,archived_at,proof_hidden').order('date_added',{ascending:false});
       reviewRows=data||[];
       Operations.reviews(reviewRows);
-      if(error)document.getElementById('vouchesTableBody').rows[0].cells[0].textContent='Unable to load reviews. Check staff permissions.';
+      if(error)set('moderation','error',true)
     }
-    const descriptionField = document.getElementById('dgDescription');
-    document.getElementById('addForm').addEventListener('submit', async function(e) {
+    let originalDescription=''
+    const descriptionField = 'dgDescription';
+    async function submitProduct(e){
       e.preventDefault();
-      const publishBtn = document.getElementById('publishBtn');
-      const editOriginalId = document.getElementById('editOriginalId').value;
+      const publishBtn = 'publishBtn';
+      const editOriginalId = read('editOriginalId').value;
 
-      publishBtn.textContent = editOriginalId ? "UPDATING..." : "UPLOADING...";
-      publishBtn.disabled = true;
+      set(publishBtn,'text',editOriginalId ? "UPDATING..." : "UPLOADING...");
+      set(publishBtn,'disabled',true);
 
       try {
-        const game = document.getElementById('itemGame').value;
-        const fileInput = document.getElementById('itemImageFile');
-        let imageUrl = document.getElementById('existingImageUrl').value;
+        const game = read('itemGame').value;
+        const fileInput = 'itemImageFile';
+        let imageUrl = read('existingImageUrl').value;
 
-        if(fileInput.files[0])imageUrl=await StoreControls.upload(fileInput.files[0]);
-        else if(document.getElementById('detachImage').checked)imageUrl='';
+        if(read(fileInput).files[0])imageUrl=await StoreControls.upload(read(fileInput).files[0]);
+        else if(read('detachImage').checked)imageUrl='';
 
-        const basePrice = parseFloat(document.getElementById('itemPrice').value.trim()) || 0;
-        const discountPct = parseFloat(document.getElementById('itemDiscountPercent').value.trim()) || 0;
+        const basePrice = parseFloat(read('itemPrice').value.trim()) || 0;
+        const discountPct = parseFloat(read('itemDiscountPercent').value.trim()) || 0;
 
         let finalSellingPrice = basePrice;
         let originalPriceToSave = null;
@@ -365,48 +349,48 @@ export default function start(config){
         }
 
         const newItem = {
-          id: document.getElementById('itemId').value.trim(),
+          id: read('itemId').value.trim(),
           game: game,
-          listing_type: document.getElementById('itemType').value,
+          listing_type: read('itemType').value,
           price: finalSellingPrice,
           old_price: originalPriceToSave,
-          account: document.getElementById('itemAccount').value.trim(),
+          account: read('itemAccount').value.trim(),
           image_url: imageUrl,
-          featured: document.getElementById('itemFeatured').value === 'true',
+          featured: read('itemFeatured').value === 'true',
           status: 'Available'
         };
 
         if (game === 'Blox Fruits') {
-          newItem.level = document.getElementById('bfLevel').value.trim();
-          newItem.bounty = document.getElementById('bfBounty').value.trim();
-          newItem.fruit = document.getElementById('bfFruit').value.trim();
-          newItem.fightingStyle = document.getElementById('bfFightingStyle').value.trim();
-          newItem.race = document.getElementById('bfRace').value.trim();
-          newItem.permanentFruit = document.getElementById('bfPermFruit').value.trim();
-          newItem.gamepass = document.getElementById('bfGamepass').value.trim();
+          newItem.level = read('bfLevel').value.trim();
+          newItem.bounty = read('bfBounty').value.trim();
+          newItem.fruit = read('bfFruit').value.trim();
+          newItem.fightingStyle = read('bfFightingStyle').value.trim();
+          newItem.race = read('bfRace').value.trim();
+          newItem.permanentFruit = read('bfPermFruit').value.trim();
+          newItem.gamepass = read('bfGamepass').value.trim();
         } else if (game === 'Steal A Brainrot') {
-          newItem.money = document.getElementById('brMoney').value.trim();
-          newItem.steals = document.getElementById('brSteals').value.trim();
-          newItem.rebirth = document.getElementById('brRebirth').value.trim();
-          newItem.adminpanel = document.getElementById('brAdminPanel').value;
+          newItem.money = read('brMoney').value.trim();
+          newItem.steals = read('brSteals').value.trim();
+          newItem.rebirth = read('brRebirth').value.trim();
+          newItem.adminpanel = read('brAdminPanel').value;
         } else if (game === 'Steal An Egg') {
-          newItem.money = document.getElementById('eggMoney').value.trim();
-          newItem.moneyPerSecond = document.getElementById('eggMoneySec').value.trim();
-          newItem.speed = document.getElementById('eggSpeed').value.trim();
+          newItem.money = read('eggMoney').value.trim();
+          newItem.moneyPerSecond = read('eggMoneySec').value.trim();
+          newItem.speed = read('eggSpeed').value.trim();
         } else if (game === 'Minecraft') {
-          newItem.mcAccess = document.getElementById('mcAccess').value.trim();
-          newItem.mcPlatform = document.getElementById('mcPlatform').value.trim();
-          newItem.mcRank = document.getElementById('mcRank').value.trim();
-          newItem.mcCapes = document.getElementById('mcCapes').value.trim();
+          newItem.mcAccess = read('mcAccess').value.trim();
+          newItem.mcPlatform = read('mcPlatform').value.trim();
+          newItem.mcRank = read('mcRank').value.trim();
+          newItem.mcCapes = read('mcCapes').value.trim();
         } else if (game === 'Digital Goods') {
-          newItem.dgPlatform = document.getElementById('dgPlatform').value.trim();
-          newItem.dgInclusions = document.getElementById('dgInclusions').value.trim();
+          newItem.dgPlatform = read('dgPlatform').value.trim();
+          newItem.dgInclusions = read('dgInclusions').value.trim();
         }
 
         // Omit empty values for legacy listings, but explicitly clear a saved description.
-        const description = game === 'Digital Goods' ? descriptionField.value : '';
+        const description = game === 'Digital Goods' ? read(descriptionField).value : '';
         if (description.trim()) newItem.product_description = description;
-        else if (editOriginalId && descriptionField.defaultValue) newItem.product_description = null;
+        else if (editOriginalId && originalDescription) newItem.product_description = null;
 
         if(lab){
           await SandboxStore.manage(editOriginalId?'edit':'add',newItem,editOriginalId||null)
@@ -432,82 +416,81 @@ export default function start(config){
       } catch(err) {
         alert('Error: ' + err.message);
       } finally {
-        publishBtn.textContent = "PUBLISH LISTING";
-        publishBtn.disabled = false;
+        set(publishBtn,'text',"PUBLISH LISTING");
+        set(publishBtn,'disabled',false);
       }
-    });
+    }
 
     function editItem(item) {
-      document.getElementById('editOriginalId').value = item.id;
-      document.getElementById('itemId').value = item.id;
-      document.getElementById('itemGame').value = item.game;
-      document.getElementById('itemType').value = item.listing_type || 'Account';
-      document.getElementById('itemImageFile').value='';
-      document.getElementById('detachImage').checked=false;
+      set('editOriginalId','value',item.id);
+      set('itemId','value',item.id);
+      set('itemGame','value',item.game);
+      set('itemType','value',item.listing_type || 'Account');
+      patch('itemImageFile',{files:[],revision:(read('itemImageFile').revision||0)+1})
+      set('detachImage','checked',false);
       Inventory.form(item);
-      document.getElementById('itemFeatured').value = item.featured ? 'true' : 'false';
+      set('itemFeatured','value',item.featured ? 'true' : 'false');
 
       let currentP = parseFloat(item.price) || 0;
       let oldP = parseFloat(item.old_price) || 0;
       let computedDiscount = "";
 
       if (oldP > currentP) {
-        document.getElementById('itemPrice').value = oldP;
+        set('itemPrice','value',oldP);
         computedDiscount = Math.round(((oldP - currentP) / oldP) * 100);
       } else {
-        document.getElementById('itemPrice').value = currentP;
+        set('itemPrice','value',currentP);
       }
 
-      document.getElementById('itemDiscountPercent').value = computedDiscount;
-      document.getElementById('itemAccount').value = item.account || '';
-      document.getElementById('existingImageUrl').value = item.image_url || '';
+      set('itemDiscountPercent','value',computedDiscount);
+      set('itemAccount','value',item.account || '');
+      set('existingImageUrl','value',item.image_url || '');
 
-      document.getElementById('bfLevel').value = item.level || '';
-      document.getElementById('bfBounty').value = item.bounty || '';
-      document.getElementById('bfFruit').value = item.fruit || '';
-      document.getElementById('bfFightingStyle').value = item.fightingStyle || '';
-      document.getElementById('bfRace').value = item.race || '';
-      document.getElementById('bfPermFruit').value = item.permanentFruit || '';
-      document.getElementById('bfGamepass').value = item.gamepass || '';
+      set('bfLevel','value',item.level || '');
+      set('bfBounty','value',item.bounty || '');
+      set('bfFruit','value',item.fruit || '');
+      set('bfFightingStyle','value',item.fightingStyle || '');
+      set('bfRace','value',item.race || '');
+      set('bfPermFruit','value',item.permanentFruit || '');
+      set('bfGamepass','value',item.gamepass || '');
 
-      document.getElementById('brMoney').value = item.money || '';
-      document.getElementById('brSteals').value = item.steals || '';
-      document.getElementById('brRebirth').value = item.rebirth || '';
-      document.getElementById('brAdminPanel').value = item.adminpanel || 'false';
+      set('brMoney','value',item.money || '');
+      set('brSteals','value',item.steals || '');
+      set('brRebirth','value',item.rebirth || '');
+      set('brAdminPanel','value',item.adminpanel || 'false');
 
-      document.getElementById('eggMoney').value = item.money || '';
-      document.getElementById('eggMoneySec').value = item.moneyPerSecond || '';
-      document.getElementById('eggSpeed').value = item.speed || '';
+      set('eggMoney','value',item.money || '');
+      set('eggMoneySec','value',item.moneyPerSecond || '');
+      set('eggSpeed','value',item.speed || '');
 
-      document.getElementById('mcAccess').value = item.mcAccess || '';
-      document.getElementById('mcPlatform').value = item.mcPlatform || '';
-      document.getElementById('mcRank').value = item.mcRank || '';
-      document.getElementById('mcCapes').value = item.mcCapes || '';
+      set('mcAccess','value',item.mcAccess || '');
+      set('mcPlatform','value',item.mcPlatform || '');
+      set('mcRank','value',item.mcRank || '');
+      set('mcCapes','value',item.mcCapes || '');
 
-      document.getElementById('dgPlatform').value = item.dgPlatform || '';
-      document.getElementById('dgInclusions').value = item.dgInclusions || '';
-      descriptionField.defaultValue = item.game === 'Digital Goods' ? item.product_description ?? '' : '';
-      descriptionField.value = descriptionField.defaultValue;
+      set('dgPlatform','value',item.dgPlatform || '');
+      set('dgInclusions','value',item.dgInclusions || '');
+      set(descriptionField,'value',originalDescription=item.game==='Digital Goods'?item.product_description??'':'')
 
       calculateDiscountPreview();
 
-      document.getElementById('formTitle').textContent = `Edit Listing / Control Discount (${item.id})`;
-      document.getElementById('publishBtn').textContent = 'UPDATE LISTING';
-      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+      set('formTitle','text',`Edit Listing / Control Discount (${item.id})`);
+      set('publishBtn','text','UPDATE LISTING');
+      set('cancelEditBtn','display','inline-block');
 
       toggleGameFields();
-      window.scrollTo({ top: document.getElementById('addForm').offsetTop - 50, behavior: 'smooth' });
+      set('addForm','scrollRequest',{block:'start',behavior:'smooth'})
     }
 
     function resetForm() {
-      descriptionField.defaultValue = '';
-      document.getElementById('addForm').reset();
+
+      originalDescription='';resetFormFields('addForm');
       Inventory.form();
-      document.getElementById('editOriginalId').value = '';
-      document.getElementById('existingImageUrl').value = '';
-      document.getElementById('formTitle').textContent = 'Add New Listing';
-      document.getElementById('publishBtn').textContent = 'PUBLISH LISTING';
-      document.getElementById('cancelEditBtn').style.display = 'none';
+      set('editOriginalId','value','');
+      set('existingImageUrl','value','');
+      set('formTitle','text','Add New Listing');
+      set('publishBtn','text','PUBLISH LISTING');
+      set('cancelEditBtn','display','none');
       calculateDiscountPreview();
       toggleGameFields();
     }
@@ -546,11 +529,24 @@ export default function start(config){
       }
     }
 
-    setInterval(()=>{if(!checkingLogin && !pendingFactor)checkSession()},30000);
-  const staffControls = {Inventory,Activity,StoreControls,Operations,filterReviews:()=>Operations.reviews(reviewRows)}
+  function connect(){
+    const {data:{subscription}}=supabaseClient.auth.onAuthStateChange(event=>{
+      if(event==='SIGNED_OUT'){
+        resetFactor()
+        if(read('adminContent').display==='block')location.reload()
+      }
+    })
+    const timer=setInterval(()=>{if(!checkingLogin&&!pendingFactor)checkSession()},30000)
+    return ()=>{
+      clearInterval(timer)
+      subscription.unsubscribe()
+      Activity.stop()
+    }
+  }
+  const staffControls = {SandboxStore,Inventory,Activity,StoreControls,Operations,filterReviews:()=>Operations.reviews(reviewRows)}
 
   return {
-    staffControls,
+    connect,staffControls,submitProduct,lab,
     editItem,
     toggleStatus,
     toggleHideItem,

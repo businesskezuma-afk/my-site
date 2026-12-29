@@ -1,4 +1,7 @@
 'use client'
+import {Control,useField} from './Control'
+
+import {Action,CopyCode} from './OrderTools'
 
 import { useServices } from './Runtime'
 import { useStoreView } from './useStoreView'
@@ -6,10 +9,14 @@ import { Overview } from './Catalog'
 
 export default function Checkout() {
   const services=useServices()
+  const lab=useField('sandbox').enabled
+  const code=useField('successOrderCode').text
+  const {options=['GCash','MariBank']}=useField('payments')
+  const report=useField('reportTest'),release=useField('releaseTest')
   const mode = useStoreView('checkoutMode','onsite')
   return <>
-<div id="checkoutModal" className="modal-overlay">
-  <div className="modal-box" style={{maxWidth: '820px', width: '95%'}}>
+<Control as="div" id="checkoutModal" className="modal-overlay">
+  <Control as="div" id="checkoutBox" className="modal-box" style={{maxWidth: '820px', width: '95%'}}>
     <button className="modal-close" onClick={event => { services.closeCheckoutModal() }}>×</button>
 
     <div style={{display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '20px', alignItems: 'start'}} id="checkoutModalGrid">
@@ -22,69 +29,71 @@ export default function Checkout() {
 
       <div>
         <div className="modal-title">Complete Your Order</div>
-        <div className="modal-subtitle">Item ID: <b id="checkoutItemId" style={{color: 'var(--text)'}}>---</b> | Price: <b id="checkoutItemPrice" style={{color: 'var(--green-light)'}}>---</b></div>
+        <div className="modal-subtitle">Item ID: <Control as="b" id="checkoutItemId" style={{color: 'var(--text)'}}>---</Control> | Price: <Control as="b" id="checkoutItemPrice" style={{color: 'var(--green-light)'}}>---</Control></div>
 
-        <section className="kpanel" id="quantityBox" hidden>
-<strong id="qtyName"></strong><p id="qtyDesc"></p>
+        <Control as="section" className="kpanel" id="quantityBox" hidden>
+<Control as="strong" id="qtyName"></Control><Control as="p" id="qtyDesc"></Control>
 <div className="kbar"><button type="button" aria-label="Decrease quantity" onClick={event => { services.shopServices.Stock.step(-1) }}>−</button>
-<label>Quantity <input type="number" id="units" min="1" defaultValue="1" onInput={event => { services.shopServices.Stock.update() }} /></label>
+<label>Quantity <Control as="input" type="number" id="units" min="1" defaultValue="1" onInput={event => { services.shopServices.Stock.update() }} /></label>
 <button type="button" aria-label="Increase quantity" onClick={event => { services.shopServices.Stock.step(1) }}>+</button></div>
-<div id="qtySummary" aria-live="polite"></div></section><div className="checkout-tabs">
+<Control as="div" id="qtySummary" aria-live="polite"></Control></Control><div className="checkout-tabs">
           <button className={mode==="onsite"?"checkout-tab-btn active":"checkout-tab-btn"} id="tabOnSite" onClick={event => { services.switchCheckoutMode('onsite') }}>🛒 On-Site Checkout</button>
-          <button className={mode==="fb"?"checkout-tab-btn active":"checkout-tab-btn"} id="tabFb" onClick={event => { services.switchCheckoutMode('fb') }}>💬 Order via Facebook</button>
+          <Control as="button" className={mode==="fb"?"checkout-tab-btn active":"checkout-tab-btn"} id="tabFb" onClick={event => { services.switchCheckoutMode('fb') }}>💬 Order via Facebook</Control>
         </div>
 
         <div id="modeOnSite" style={{display:mode==="onsite"?"block":"none"}}>
-          <form id="onSiteOrderForm" onSubmit={event => { services.submitOnSiteOrder(event) }}>
+          <Control as="form" id="onSiteOrderForm" onSubmit={event => { services.submitOnSiteOrder(event) }}>
             <div className="checkout-form-group">
               <label>Your Name / Facebook Name</label>
-              <input type="text" id="orderBuyerName" className="checkout-input" placeholder="e.g. Juan Dela Cruz" autoComplete="off" required />
+              <Control as="input" type="text" id="orderBuyerName" className="checkout-input" placeholder="e.g. Juan Dela Cruz" autoComplete="off" required />
             </div>
             <div className="checkout-form-group">
               <label>Contact Info (Messenger Link or Email/Phone No.)</label>
-              <input type="text" id="orderContact" className="checkout-input" placeholder="e.g. facebook.com/juandelacruz or email@gmail.com" autoComplete="off" required />
+              <Control as="input" type="text" id="orderContact" className="checkout-input" placeholder="e.g. facebook.com/juandelacruz or email@gmail.com" autoComplete="off" required />
             </div>
             <div className="checkout-form-group">
               <label>Payment Method</label>
-              <select id="orderPaymentMethod" className="checkout-input" required>
-                <option value="GCash">GCash</option>
-                <option value="MariBank">MariBank</option>
-              </select>
+              <Control as="select" id="orderPaymentMethod" className="checkout-input" required>
+                {lab?<option value="test">Simulation only · No charge</option>:['GCash','MariBank'].map(name=><option key={name} disabled={!options.includes(name)} hidden={!options.includes(name)} value={name}>{name}</option>)}
+              </Control>
             </div>
-            <button type="submit" className="buy-btn" id="placeOrderBtn" style={{marginTop: '15px'}}>SUBMIT ORDER</button>
-          </form>
+            <Control as="button" type="submit" className="buy-btn" id="placeOrderBtn" style={{marginTop: '15px'}}>SUBMIT ORDER</Control>
+          </Control>
         </div>
 
         <div id="modeFb" style={{display:mode==="fb"?"block":"none"}}>
           <div className="step-list" style={{color: 'var(--muted)', fontSize: '12px', lineHeight: '1.6', padding: '10px 0'}}>
             <div className="step-item" style={{marginBottom: '8px'}}><b>Step 1:</b> Copy the <b>Item ID</b> above.</div>
-            <div className="step-item"><b>Step 2:</b> Message me on Facebook (<a data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" style={{color: 'var(--green-light)', textDecoration: 'underline'}}>Main FB</a> or <a href="https://www.facebook.com/profile.php?id=61594901001557" target="_blank" style={{color: 'var(--green-light)', textDecoration: 'underline'}}>Second FB</a>) and send the ID of the item you want to buy.</div>
+            <div className="step-item"><b>Step 2:</b> Message me on Facebook (<Control as="a" stateKey="contactLink" data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" style={{color: 'var(--green-light)', textDecoration: 'underline'}}>Main FB</Control> or <a href="https://www.facebook.com/profile.php?id=61594901001557" target="_blank" style={{color: 'var(--green-light)', textDecoration: 'underline'}}>Second FB</a>) and send the ID of the item you want to buy.</div>
           </div>
         </div>
 
-        <div id="orderSuccessView" style={{display: 'none'}} className="success-order-box">
+        <Control as="div" id="orderSuccessView" style={{display: 'none'}} className="success-order-box">
           <div style={{fontSize: '26px', marginBottom: '6px'}}>🎉</div>
           <div style={{fontSize: '15px', fontWeight: '900', color: 'var(--text)', marginBottom: '4px'}}>Order Placed Successfully!</div>
-          <p id="holdReceipt"></p><button className="kbtn" onClick={event => { services.shopServices.Stock.copy(event.currentTarget,document.getElementById('successOrderCode').textContent) }}>Copy order code</button>
-<div className="order-id-highlight" id="successOrderCode">ORD-XXXXXX</div>
+          <Control as="p" id="holdReceipt"></Control><CopyCode key={code} code={code}/>
+<Control as="div" className="order-id-highlight" id="successOrderCode">ORD-XXXXXX</Control>
 
           <div className="order-instruction-box">
-            <b>PLEASE NOTE:</b> Copy your <b>Order Code</b> and send it to our <b>Live Support Chat</b> from this browser to check status. Save your code. Signing out or clearing cookies ends self-service access.
+            {lab?<>Test order only. No payment or delivery.{' '}
+              <Action id="reportTest" hidden={report.hidden} run={()=>services.shopServices.SandboxStore.refresh('report')}>Report simulated payment</Action>
+              <Action id="releaseTest" hidden={release.hidden} run={()=>services.shopServices.SandboxStore.refresh('cancel')}>Cancel reservation</Action>
+            </>:<><b>PLEASE NOTE:</b> Copy your <b>Order Code</b> and send it to our <b>Live Support Chat</b> from this browser to check status. Save your code. Signing out or clearing cookies ends self-service access.</> }
           </div>
 
           <button className="buy-btn" onClick={event => { services.closeCheckoutModal() }}>DONE / CLOSE</button>
-        </div>
+        </Control>
       </div>
     </div>
-  </div>
-</div>
+  </Control>
+</Control>
 
 
-<div id="imageModal" className="img-modal-overlay" onClick={event => { services.closeImageModal() }}>
+<Control as="div" id="imageModal" className="img-modal-overlay" onClick={event => { services.closeImageModal() }}>
   <div className="img-modal-box" onClick={event => { event.stopPropagation() }}>
     <button className="img-modal-close" onClick={event => { services.closeImageModal() }}>×</button>
-    <img id="modalFullImage"  alt="Full Screenshot" />
+    <Control as="img" id="modalFullImage"  alt="Full Screenshot" />
   </div>
-</div>
+</Control>
   </>
 }

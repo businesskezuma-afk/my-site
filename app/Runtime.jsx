@@ -1,5 +1,6 @@
 'use client'
 
+import {useField} from './Control'
 import {createContext,useContext,useEffect,useState} from 'react'
 
 const routes={
@@ -25,7 +26,29 @@ async function start(page){
 // Each exported page has its own document. Share startup across React Strict Mode effects.
 const starts=new Map()
 export default function Runtime({children,page='home'}){
+  const {theme,scrollTop}=useField('appearance')
+  const {enabled}=useField('sandbox')
+  useEffect(()=>{
+    if(theme)document.documentElement.dataset.theme=theme
+  },[theme])
+  useEffect(()=>{
+    if(enabled&&page==='home')document.body.classList.add('inventory-preview')
+    return ()=>document.body.classList.remove('inventory-preview')
+  },[enabled,page])
   const [services,setServices]=useState(null)
+  useEffect(()=>services?.connect?.(),[services])
+  useEffect(()=>{
+    if(scrollTop)window.scrollTo({top:0,behavior:'smooth'})
+  },[scrollTop])
+  useEffect(()=>{
+    if(page!=='home')return
+    function checkLink(){
+      const params=new URLSearchParams(location.hash.slice(1))
+      if(params.has('token_hash')||params.has('error'))location.reload()
+    }
+    window.addEventListener('hashchange',checkLink)
+    return ()=>window.removeEventListener('hashchange',checkLink)
+  },[page])
   const [failed,setFailed]=useState(false)
   useEffect(()=>{
     let mounted=true

@@ -1,7 +1,8 @@
+import {read,patch,set} from './fields.js'
 // The inventory Preview never connects the general Supabase client.
 export function createSandboxStore(services){
  const enabled=services.config.inventoryPreview===true&&!services.liveStore&&!services.config.kezSandbox
- const $=id=>document.getElementById(id)
+
  let pending,revision=0
  async function call(action,fields={}){
    if(!enabled)throw Error('Preview unavailable')
@@ -19,24 +20,17 @@ export function createSandboxStore(services){
    return data
  }
  function init(){
-   $('tickerText').textContent='Inventory sandbox · Test orders only · No payments or emails'
-   document.body.classList.add('inventory-preview')
-   $('tabFb').hidden=true
-   $('tabFb').style.display='none'
-   $('orderBuyerName').defaultValue='Preview buyer'
-   $('orderContact').defaultValue='buyer@example.invalid'
-   $('orderBuyerName').readOnly=$('orderContact').readOnly=true
-   $('orderPaymentMethod').replaceChildren(new Option('Simulation only · No charge','test',true,true))
-   $('placeOrderBtn').textContent='PLACE TEST ORDER'
-   const note=document.querySelector('#orderSuccessView .order-instruction-box')
-   note.textContent='Test order only. No payment or delivery. '
-   const release=services.Activity.button('Cancel reservation',async()=>{if(pending)await refresh('cancel')})
-   release.id='releaseTest'
-   const report=services.Activity.button('Report simulated payment',async()=>{if(pending)await refresh('report')})
-   report.id='reportTest'
-   note.append(report,release)
+   set('tickerText','text','Inventory sandbox · Test orders only · No payments or emails')
+   set('sandbox','enabled',true)
+   patch('tabFb',{hidden:true,display:'none'})
+   for(const [id,value] of [['orderBuyerName','Preview buyer'],['orderContact','buyer@example.invalid'],['orderPaymentMethod','test']]){
+     patch(id,{value,readOnly:true,resetValues:{value}})
+   }
+   set('placeOrderBtn','text','PLACE TEST ORDER')
    try{pending=JSON.parse(sessionStorage.getItem('inventory-hold'))}catch{}
-   setInterval(()=>{if(pending&&!document.hidden)refresh().catch(()=>{})},5000)
+ }
+ function checkPending(){
+   if(pending&&!document.hidden)refresh().catch(()=>{})
  }
  async function refresh(action='stock'){
    const start=++revision,order=pending
@@ -49,10 +43,10 @@ export function createSandboxStore(services){
    services.updateCategoryCounts();services.applyFilters();services.updateLiveClock()
    if(order&&result.code){
      const held=state==='held'||state==='submitted'
-     $('reportTest').hidden=state!=='held'
-     $('holdReceipt').textContent=held?(state==='submitted'?'Payment reported · ':'')+result.quantity+' units · ₱'+result.total+' · Held until '+new Date(result.expires).toLocaleTimeString():state+' · '+available+' available'
-     $('releaseTest').hidden=!held
-     $('tickerText').textContent='Inventory sandbox · '+result.code+' · '+state+' · '+available+' available · No charge'
+     set('reportTest','hidden',state!=='held')
+     set('holdReceipt','text',held?(state==='submitted'?'Payment reported · ':'')+result.quantity+' units · ₱'+result.total+' · Held until '+new Date(result.expires).toLocaleTimeString():state+' · '+available+' available')
+     set('releaseTest','hidden',!held)
+     set('tickerText','text','Inventory sandbox · '+result.code+' · '+state+' · '+available+' available · No charge')
      if(!held){pending=null;sessionStorage.removeItem('inventory-hold')}
    }else if(order){pending=null;sessionStorage.removeItem('inventory-hold')}
  }
@@ -66,9 +60,9 @@ export function createSandboxStore(services){
    if(result.state==='held'){
      pending={request,item:payload.item}
      sessionStorage.setItem('inventory-hold',JSON.stringify(pending))
-     $('reportTest').hidden=false
-     $('releaseTest').hidden=false
-     $('holdReceipt').setAttribute('role','status')
+     set('reportTest','hidden',false)
+     set('releaseTest','hidden',false)
+     set('holdReceipt','role','status')
    }
    return result
  }
@@ -82,50 +76,35 @@ export function createSandboxStore(services){
    })
    return (await call('upload',{image})).image
  }
- let staff,staffBar
- function quantityPanel(bar){
-   const panel=services.Activity.make('section','','kpanel')
-   const picker=document.createElement('select')
-   picker.setAttribute('aria-label','Inventory item')
-   picker.className='form-control'
-   picker.onchange=()=>sync(false)
-   const label=services.Activity.make('label','Total unsold units ')
-   const input=document.createElement('input')
-   Object.assign(input,{type:'number',min:'0',max:'1000000',step:'1',required:true,className:'form-control'})
-   label.append(input)
-   const summary=services.Activity.make('p','Loading stock…'),note=services.Activity.make('p','')
-   note.setAttribute('role','status')
-   let expected=null,busy=false
-   const save=services.Activity.button('Save stock',()=>sync(true))
-   const reload=services.Activity.button('Refresh stock',()=>sync(false))
+ let staff
+ let expected=null,busy=false
+ function selectItem(id){
+   if(busy)return
+   set('labStock','sku',id)
+   sync(false)
+ }
    async function sync(write,preserve=false){
-     if(busy||write&&(!input.reportValidity()||expected===null))return
-     const draft=preserve&&expected!==null&&input.value!==String(expected)
+     const {sku,value}=read('labStock')
+     if(busy||write&&(expected===null||!value||!Number.isInteger(+value)||+value<0||+value>1000000))return
+     const draft=preserve&&expected!==null&&value!==String(expected)
      busy=true
-     picker.disabled=input.disabled=save.disabled=reload.disabled=true
-     note.textContent=write?'Saving…':'Refreshing…'
+     patch('labStock',{busy,note:write?'Saving…':'Refreshing…'})
      try{
-       const {data,error}=await staff.rpc('kez_lab_catalog',write?{action:'save',sku_id:picker.value,qty:input.valueAsNumber,expected}:{action:'admin'})
+       const {data,error}=await staff.rpc('kez_lab_catalog',write?{action:'save',sku_id:sku,qty:+value,expected}:{action:'admin'})
        if(error||!data)throw Error()
-       if(!picker.options.length)for(const i of data.items)picker.add(new Option(i.title+' · '+i.id,i.id))
-       const row=data.items.find(i=>i.id===picker.value)
-       if(!draft){expected=row.units;input.value=String(expected)}
-       summary.textContent=row.units+' total · '+row.reserved+' reserved · '+row.available+' available'
-       note.textContent=data.problem||(draft?'Stock refreshed. Unsaved edit retained.':write?'Stock saved.':'Stock refreshed.')
+       const row=sku?data.items.find(i=>i.id===sku):data.items[0]
+       if(!draft)expected=row.units
+       patch('labStock',{items:data.items,sku:row.id,value:draft?value:String(expected),
+         summary:row.units+' total · '+row.reserved+' reserved · '+row.available+' available',
+         note:data.problem||(draft?'Stock refreshed. Unsaved edit retained.':write?'Stock saved.':'Stock refreshed.')})
      }catch{
        expected=null
-       summary.textContent='Stock unavailable'
-       note.textContent='Refresh stock and check your staff session.'
+       patch('labStock',{summary:'Stock unavailable',note:'Refresh stock and check your staff session.'})
      }finally{
        busy=false
-       input.disabled=save.disabled=expected===null
-       picker.disabled=reload.disabled=false
+       patch('labStock',{busy,unavailable:expected===null})
      }
    }
-   panel.append(services.Activity.make('h2','Item stock'),picker,summary,label,save,reload,note,
-     services.Activity.make('small','Total includes reservations. Refresh after 45 seconds to check expired holds.'))
-   const queue=services.Activity.make('div',''),status=services.Activity.make('p','')
-   status.setAttribute('role','status')
    const orderCode=id=>'LAB-'+id.replaceAll('-','').slice(0,12).toUpperCase()
    async function explainConflict(order,action){
      const {data,error}=await staff.rpc('kez_lab_payment_status',{order_ref:order.id,item_ref:order.sku})
@@ -141,52 +120,31 @@ export function createSandboxStore(services){
    async function payments(action='queue',order){
      if(working||busy)return
      working=true
-     queue.replaceChildren()
-     status.textContent='Checking reservations…'
+     set('labStock','queue',[])
+     set('labStatus','text','Checking reservations…')
      try{
        if(order){
          const result=await staff.rpc('kez_lab_catalog',{action,sku_id:order.sku,rid_in:order.id})
-         if(result.error)status.textContent=await explainConflict(order,action)
-         else if(result.data==='already_verified')status.textContent='Already verified · '+orderCode(order.id)+' · No additional stock deducted.'
-         else status.textContent='Simulation · '+result.data+' · '+order.sku+' · '+order.qty+' units'
+         if(result.error)set('labStatus','text',await explainConflict(order,action))
+         else if(result.data==='already_verified')set('labStatus','text','Already verified · '+orderCode(order.id)+' · No additional stock deducted.')
+         else set('labStatus','text','Simulation · '+result.data+' · '+order.sku+' · '+order.qty+' units')
        }
        await sync(false,true)
        const {data,error}=await staff.rpc('kez_lab_catalog',{action:'queue'})
        if(error||!Array.isArray(data))throw Error()
-       if(!order)status.textContent=data.length+' active reservations'
-       for(const row of data){
-         const code=orderCode(row.id)
-         const box=services.Activity.make('div','','kpanel')
-         box.append(services.Activity.make('p',code+' · '+row.sku+' · '+row.qty+' units · ₱'+row.total))
-         if(row.reported)box.append(services.Activity.button('Verify simulated payment',()=>payments('verify',row)))
-         else box.append(services.Activity.make('p','Waiting for payment report'))
-         box.append(services.Activity.button('Cancel test order',()=>payments('reject',row)))
-         queue.append(box)
-       }
-     }catch{status.textContent='Could not refresh payment details. Check your staff session and refresh orders.'}
+       if(!order)set('labStatus','text',data.length+' active reservations')
+       set('labStock','queue',data)
+     }catch{set('labStatus','text','Could not refresh payment details. Check your staff session and refresh orders.')}
      finally{working=false}
    }
-   panel.append(services.Activity.make('h2','Simulated payments'),services.Activity.button('Refresh test orders',()=>payments()),status,queue)
-   bar.after(panel)
-   sync(false)
- }
+
  function admin(create){
    staff=create('https://hbldnqkdsigpidachkps.supabase.co',services.config.labPublicKey,{auth:{
      storage:sessionStorage,storageKey:'inventory-lab-staff',detectSessionInUrl:false
    }})
-   document.querySelector('#loginOverlay p').textContent='Inventory sandbox · Test staff only'
-   const area=$('adminContent')
-   for(const child of area.children){
-     if(!child.contains($('addForm'))&&!child.contains($('inventoryTableBody')))child.style.setProperty('display','none','important')
-   }
-   $('inventory').style.display='none'
-   $('itemType').value='Account'
-   $('itemType').disabled=true
-   const bar=services.Activity.make('div','Inventory sandbox · Test listings only · ','kpanel')
-   if(services.config.labSupport)bar.append(services.Activity.button('Staff chat',()=>location.assign('admin-chat.html')))
-   bar.append(services.Activity.button('Sign out',services.logout))
-   area.prepend(bar)
-   staffBar=bar
+   patch('sandbox',{enabled:true,chat:services.config.labSupport})
+   patch('itemType',{value:'Account',disabled:true,resetValues:{value:'Account'}})
+   set('inventory','display','none')
    return staff
  }
  async function manage(op,entry={},original=null){
@@ -194,5 +152,5 @@ export function createSandboxStore(services){
    if(error)throw Error('Sandbox staff request denied or invalid listing.')
    return data
  }
- return {enabled,refresh,checkout,admin,upload,init,manage,showStock:()=>quantityPanel(staffBar)}
+ return {enabled,checkPending,refresh,checkout,admin,upload,init,manage,showStock:()=>{set('sandbox','authorized',true);sync(false)},payments,selectItem,sync,orderCode}
 }

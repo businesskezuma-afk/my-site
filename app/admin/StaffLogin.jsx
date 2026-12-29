@@ -1,29 +1,30 @@
+import {Control} from '../Control'
 import { useServices } from '../Runtime'
 export default function StaffLogin() {
   const services=useServices()
   return <>
-    <div id="loginOverlay" className="login-overlay">
+    <Control as="div" id="loginOverlay" className="login-overlay">
       <div className="login-box">
-        <div id="staffPassword">
+        <Control as="div" id="staffPassword">
         <h2>ADMIN LOGIN</h2>
-        <p>I-type ang iyong Supabase admin account credentials</p>
+        <p>{services?.lab?'Inventory sandbox · Test staff only':'I-type ang iyong Supabase admin account credentials'}</p>
         <form onSubmit={event => { services.handleLogin(event) }}>
-          <input type="email" id="adminEmail" className="form-control" placeholder="Admin Email" style={{marginBottom: "12px"}} required />
-          <input type="password" id="adminPassword" className="form-control" placeholder="Password" style={{marginBottom: "18px"}} required />
-          <button type="submit" className="btn primary" id="loginBtn" style={{width: "100%", padding: "12px", justifyContent: "center"}}>LOG IN</button>
+          <Control as="input" type="email" id="adminEmail" className="form-control" placeholder="Admin Email" style={{marginBottom: "12px"}} required />
+          <Control as="input" type="password" id="adminPassword" className="form-control" placeholder="Password" style={{marginBottom: "18px"}} required />
+          <Control as="button" type="submit" className="btn primary" id="loginBtn" style={{width: "100%", padding: "12px", justifyContent: "center"}}>LOG IN</Control>
         </form>
-        </div>
-        <form id="staffMfa" hidden>
+        </Control>
+        <Control as="form" id="staffMfa" hidden>
           <h2>Admin verification</h2>
-          <p id="staffHint"></p>
-          <img hidden id="staffQR" alt="Scan with your authenticator app" />
+          <Control as="p" id="staffHint"></Control>
+          <Control as="img" hidden id="staffQR" alt="Scan with your authenticator app" />
           <label htmlFor="staffCode">6-digit authenticator code</label>
-          <input className="form-control" id="staffCode" inputMode="numeric" autoComplete="one-time-code" maxLength="6" pattern="[0-9]{6}" required />
-          <button className="btn primary" id="verifyStaff">Verify and continue</button>
-          <button className="btn" id="cancelStaff" type="button">Back to login</button>
-        </form>
-        <p id="staffNotice" role="status"></p>
+          <Control as="input" className="form-control" id="staffCode" inputMode="numeric" autoComplete="one-time-code" maxLength="6" pattern="[0-9]{6}" required />
+          <Control as="button" className="btn primary" id="verifyStaff">Verify and continue</Control>
+          <Control as="button" className="btn" id="cancelStaff" type="button">Back to login</Control>
+        </Control>
+        <Control as="p" id="staffNotice" role="status"></Control>
       </div>
-    </div>
+    </Control>
   </>
 }

@@ -1,29 +1,42 @@
 'use client'
+import {Control,useField} from './Control'
+
+import {useLayoutEffect,useRef} from 'react'
 
 
 import { useServices } from './Runtime'
 export default function SupportWidget() {
   const services=useServices()
+  const support=services?.shopServices.Support
+  const {busy,posts,help}=useField('conversation')
+  const area=useRef(null)
+  useLayoutEffect(()=>{area.current.scrollTop=area.current.scrollHeight},[posts,help])
+  const labels={admin:'Support', customer:'You', assistant:'AI support', system:'Support', order:'Order status'}
   return <>
 <button className="chat-widget-btn" onClick={event => { services.shopServices.Support.toggle() }} title="Live Support">💬</button>
-<div id="chatPopupBox" className="chat-popup-box">
+<Control as="div" id="chatPopupBox" className="chat-popup-box">
   <div className="chat-header">
-    <div className="chat-header-title" id="chatHeaderTitle">💬 Live Support</div>
+    <Control as="div" className="chat-header-title" id="chatHeaderTitle">💬 Live Support</Control>
     <button className="chat-close-btn" onClick={event => { services.shopServices.Support.toggle() }}>✕</button>
   </div>
   <div className="support-tools">
-    <button id="askHuman">Talk to a person</button><a data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer">Facebook</a>
+    <Control as="button" id="askHuman" onClick={()=>support.send('human')}>Talk to a person</Control><Control as="a" stateKey="contactLink" data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer">Facebook</Control>
     <span>AI support · English / Tagalog / Taglish. Recent messages may go to OpenAI. Never share passwords, OTPs or payment details.</span>
   </div>
-  <div className="chat-body" id="chatBodyContainer" role="log"><div className="chat-agent-msg">Hi! Kumusta? Send an ORD- code from your checkout browser or ask about the store.</div></div>
+  {support?.outage&&<div>{['Offline','HTTP only','Online'].map(mode=><button key={mode} type="button" onClick={()=>support.connect(mode)}>{mode}</button>)}</div>}
+  <div ref={area} className="chat-body" id="chatBodyContainer" role="log">
+    {!help&&posts?.length?posts.map(m=><div key={m.seq} className={'chat-agent-msg'+(m.actor==='customer'?' mine':'')}>
+      <strong className="support-label">{labels[m.actor]||'Support'}</strong>{m.body}
+    </div>):<div className="chat-agent-msg">{help||(posts?'Hi! Kumusta? Ask about checkout or send your ORD- code from this browser. For older orders, ask an agent.':'Hi! Kumusta? Send an ORD- code from your checkout browser or ask about the store.')}</div>}
+  </div>
   <div className="support-tools" id="quickHelp">
-    <button type="button">How to buy</button><button type="button">Order status</button><button type="button">Paano magbayad?</button>
+    {['How to buy','Order status','Paano magbayad?'].map((title,i)=><button type="button" key={title} disabled={busy} onClick={()=>support.quick(i,title)}>{title}</button>)}
   </div>
-  <div className="support-status"><span id="supportNotice" role="status"></span><button id="supportRetry" hidden>Retry</button></div>
+  <div className="support-status"><Control as="span" id="supportNotice" role="status"></Control><Control as="button" id="supportRetry" onClick={()=>support.retry()} hidden>Retry</Control></div>
   <div className="chat-footer">
-    <input type="text" id="chatInputMsg" className="chat-input" aria-label="Support message" placeholder="Order code or question…" />
-    <button className="chat-send-btn" id="supportSend">Send</button>
+    <Control as="input" type="text" id="chatInputMsg" maxLength={1000} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&!e.repeat){e.preventDefault();support.send()}}} className="chat-input" aria-label="Support message" placeholder="Order code or question…" />
+    <Control as="button" className="chat-send-btn" id="supportSend" onClick={()=>support.send()}>Send</Control>
   </div>
-</div>
+</Control>
   </>
 }

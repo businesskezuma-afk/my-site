@@ -1,4 +1,8 @@
 'use client'
+import {Control} from '../Control'
+
+import {LabPanel} from './StaffViews'
+import {useServices} from '../Runtime'
 
 import StaffLogin from './StaffLogin'
 import Overview from './Overview'
@@ -9,18 +13,20 @@ import Moderation from './Moderation'
 import Inventory from './Inventory'
 
 export default function AdminDashboard() {
+  const lab=useServices()?.lab
   return <>
     <StaffLogin />
-    <div className="container" id="adminContent" style={{display: "none"}}>
+    <Control as="div" className="container" id="adminContent" style={{display: "none"}}>
+      {lab?<LabPanel/>:<>
       <Overview />
       <Settings />
-      <OrderManagement />
+      <OrderManagement /></>}
       <ProductEditor />
-      <Moderation />
+      {!lab&&<Moderation />}
       <Inventory />
   <div className="site-footer">
     © 2026 Kezrblx. All rights reserved.
   </div>
-</div>
+</Control>
   </>
 }

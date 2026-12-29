@@ -6,7 +6,17 @@ for(const configured of [false,true]){
 const p=await b.newPage({serviceWorkers:'block'})
 p.setDefaultTimeout(5500)
 const products=[{id:'ITEM-TEST',listing_type:'Item',game:'Blox Fruits',account:'Sandbox fruit',price:30,status:'Available',product_description:'Sandbox item\nDelivery through Live Support\n<script>alert(1)</script>'}]
-await p.addInitScript(()=>{const schedule=window.setInterval;window.setInterval=(fn,ms,...args)=>{if(ms===30000)window.testTick??=fn;return schedule(fn,ms,...args)}})
+// React effects can mount in either order. Advance all active 30s callbacks.
+await p.addInitScript(()=>{
+  const schedule=window.setInterval,cancel=window.clearInterval,active=new Map()
+  window.setInterval=(fn,ms,...args)=>{
+    const id=schedule(fn,ms,...args)
+    if(ms===30000)active.set(id,()=>fn(...args))
+    return id
+  }
+  window.clearInterval=id=>{active.delete(id);cancel(id)}
+  window.testTick=()=>{for(const tick of [...active.values()])tick()}
+})
 const inbox=new Map(),issued=new Set()
 function deliver(type){
   const token=require('crypto').randomBytes(32).toString('hex')
@@ -26,7 +36,7 @@ p.on('dialog',d=>d.accept())
 await p.routeWebSocket(/.*/,ws=>ws.close())
 await p.route('**/*',r=>{
 const u=new URL(r.request().url())
-if(u.hostname==='test.invalid'&&['/store-controls.js','/image.js'].includes(u.pathname))return r.fulfill({path:'app/services'+u.pathname,contentType:'application/javascript'})
+if(u.hostname==='test.invalid'&&['/store-controls.js','/image.js','/fields.js'].includes(u.pathname))return r.fulfill({path:'app/services'+u.pathname,contentType:'application/javascript'})
 if(u.hostname.endsWith('supabase.co'))errors.push('live request')
 if(u.hostname!=='test.invalid')return r.abort()
 if(u.pathname==='/api/browser-config')return r.fulfill({json:{kezSandbox:configured?{url:'https://test.invalid',key:'test'}:null}})
@@ -174,7 +184,7 @@ await p.getByText('Mark all read',{exact:true}).click()
 await p.waitForFunction(()=>document.getElementById('inboxCount').textContent==='0')
 await p.click('#tabBtnProfile')
 await p.fill('#robloxName','TestPlayer')
-await p.locator('#dashTabProfile form button[type=submit]').click()
+await p.getByRole('button',{name:'SAVE CHANGES',exact:true}).click()
 await p.waitForFunction(()=>document.getElementById('dashUserName').textContent==='Tester')
 await p.click('#dashboardModal .modal-close')
 await p.click('#authNavBtn')

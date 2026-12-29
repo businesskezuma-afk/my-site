@@ -88,3 +88,9 @@ Only the integration branch uses supabase/sandbox/support.sql with the expiring 
 All five App Router pages load their own modules through React context. Supabase is bundled from the lockfile. The browser configuration endpoint now returns JSON. The separate diagnostic page is limited to the inventory lab branch. The integration export contains no standalone root scripts. Some form, timer and chat interactions still use DOM APIs inside the modules.
 
 Local checks passed for the export, 30 Node tests and both fixture browser suites including responsive layouts, login, MFA, checkout, stock holds, cancellation and staff controls. Hosted review is separate. No production or DNS changes.
+
+## React state and hooks on the Integration Preview
+
+Replaced DOM mutations in the storefront and admin controllers with controlled fields, React views and subscriptions via useSyncExternalStore. React renders the order tools, notices, support messages, sandbox panel, stock lists, delivery history and moderation actions. Effects handle document theme, focus, scrolling and connection cleanup. The image encoder still uses a detached canvas.
+
+The Next export, 30 Node tests and both isolated browser suites passed. The browser clock now advances all active 30-second handlers, including staff session checks. Checkout, MFA, inventory and messages were exercised with fixtures only. No changes to production, DNS or database configuration.

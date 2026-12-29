@@ -1,5 +1,6 @@
 import { useServices } from '../Runtime'
-import {useLayoutEffect, useRef, useState} from 'react'
+import {OrderTools} from '../OrderTools'
+import {useState} from 'react'
 import {useStoreView} from '../useStoreView'
 
 const labels={
@@ -9,18 +10,6 @@ const labels={
 }
 const action={padding:'5px 10px',fontSize:10,position:'relative',zIndex:10}
 
-function OrderDetails({order}) {
-  const services=useServices()
-  const tools=useRef(null)
-  useLayoutEffect(()=>{
-    const target=tools.current
-    const {Inventory,Operations}=services.staffControls
-    Inventory.order(target,order)
-    Operations.order(target,order)
-    return ()=>target.replaceChildren()
-  },[order])
-  return <div ref={tools} style={{display:'contents'}}/>
-}
 
 function OrderRow({order:o}) {
   const services=useServices()
@@ -54,7 +43,7 @@ function OrderRow({order:o}) {
   }
 
   return <tr data-report={o.report}>
-    <td data-label="Date">{o.date_added}<OrderDetails order={o}/></td>
+    <td data-label="Date">{o.date_added}<OrderTools team order={o}/></td>
     <td data-label="Order Code"><b>{o.order_id}</b></td>
     <td data-label="Customer">{o.customer_name}</td>
     <td data-label="Contact">{o.contact_info}</td>
