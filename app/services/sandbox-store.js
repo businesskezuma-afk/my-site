@@ -1,3 +1,4 @@
+import {formatUnits} from './quantity.mjs'
 import {read,patch,set} from './fields.js'
 // The inventory Preview never connects the general Supabase client.
 export function createSandboxStore(services){
@@ -44,7 +45,7 @@ export function createSandboxStore(services){
    if(order&&result.code){
      const held=state==='held'||state==='submitted'
      set('reportTest','hidden',state!=='held')
-     set('holdReceipt','text',held?(state==='submitted'?'Payment reported · ':'')+result.quantity+' units · ₱'+result.total+' · Held until '+new Date(result.expires).toLocaleTimeString():state+' · '+available+' available')
+     set('holdReceipt','text',held?(state==='submitted'?'Payment reported · ':'')+formatUnits(result.quantity)+' · ₱'+result.total+' · Held until '+new Date(result.expires).toLocaleTimeString():state+' · '+available+' available')
      set('releaseTest','hidden',!held)
      set('tickerText','text','Inventory sandbox · '+result.code+' · '+state+' · '+available+' available · No charge')
      if(!held){pending=null;sessionStorage.removeItem('inventory-hold')}

@@ -1,3 +1,4 @@
+import {formatUnits} from './quantity.mjs'
 import {read,patch,set,resetFormFields} from './fields.js'
 import {publishView} from './views'
 import {createClient} from '@supabase/supabase-js'
@@ -572,7 +573,7 @@ export default function start(config){
         checkoutAttempt=null;loadAccounts()
         throw Error('Check order '+result.code+' in your history before paying. This reservation is no longer active.')
       }
-      if(result.expires)set('holdReceipt','text',result.quantity+' units · '+result.total+' · '+result.state+' until '+new Date(result.expires).toLocaleString())
+      if(result.expires)set('holdReceipt','text',formatUnits(result.quantity)+' · '+result.total+' · '+result.state+' until '+new Date(result.expires).toLocaleString())
       set('quantityBox','hidden',true)
       loadAccounts();
       checkoutAttempt = null;
