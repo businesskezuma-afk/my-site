@@ -302,6 +302,7 @@
   .vouch-game { font-size: 8px; color: var(--green); text-transform: uppercase; font-weight: bold; margin-bottom: 6px; }
   .vouch-date { font-size: 9px; color: var(--muted); text-align: right; margin-top: 10px; }
 
+  #authModal .modal-box, #dashboardModal .modal-box {max-height:calc(100dvh - 40px);overflow-y:auto}
   .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 1000; padding: 20px; backdrop-filter: blur(5px); }
   .modal-box { background: var(--surface-soft); border: 1px solid var(--border-light); border-radius: 16px; max-width: 480px; width: 100%; padding: 28px; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.8); }
   .modal-close { position: absolute; right: 18px; top: 18px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-weight: bold; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
@@ -652,7 +653,7 @@
   <div class="modal-box" style="max-width: 420px;">
     <button class="modal-close" onclick="closeAuthModal()">×</button>
     <div id="authTitle" class="modal-title">Customer Login</div>
-    <div id="authSubtitle" class="modal-subtitle">Access your personal order history & dashboard</div>
+    <div role="status" id="authSubtitle" class="modal-subtitle">Access your personal order history & dashboard</div>
 
     <form id="authForm" onsubmit="handleAuthSubmit(event)">
       <div class="checkout-form-group" id="nameGroup" style="display: none;">
@@ -668,6 +669,10 @@
         <input type="password" id="authPassword" class="checkout-input" placeholder="••••••••" required>
       </div>
       
+      <div id="confirmGroup" class="checkout-form-group" hidden>
+        <label for="authConfirm">Confirm password</label>
+        <input type="password" class="checkout-input" id="authConfirm" maxlength="128" autocomplete="new-password">
+      </div>
       <div id="forgotPasswordLinkRow" style="text-align: right; margin-bottom: 10px;">
         <a href="javascript:void(0);" onclick="showForgotPasswordView()" style="font-size: 11px; color: var(--muted); text-decoration: underline;">Forgot Password?</a>
       </div>
@@ -719,6 +724,13 @@
 
     <!-- PROFILE SETTINGS TAB -->
     <div id="dashTabProfile" style="display: none;">
+      <details style="margin:12px 0;font-size:13px" ontoggle="if(this.open) preferences(false)">
+        <summary>Email notifications</summary>
+        <label><input id="notifyOrders" type="checkbox"> Order and payment updates</label><br>
+        <label><input id="notifySupport" type="checkbox"> Support replies</label>
+        <button id="saveAlerts" disabled class="buy-btn" type="button" onclick="preferences(true)">Save email preferences</button>
+        <p id="alertsNote" role="status">Security emails are always enabled.</p>
+      </details>
       <form onsubmit="handleUpdateProfile(event)">
         <div class="checkout-form-group">
           <label>Update Full Name</label>
@@ -729,6 +741,7 @@
           <input type="password" id="currentPassword" autocomplete="current-password" class="checkout-input" placeholder="Current password to change password">
           <input type="password" autocomplete="new-password" id="updateProfilePassword" class="checkout-input" placeholder="Leave blank to keep current password">
         </div>
+        <input type="password" id="profileConfirm" autocomplete="new-password" class="checkout-input" placeholder="Confirm new password">
         <button type="submit" class="buy-btn" style="margin-top: 10px;">SAVE CHANGES</button>
       </form>
     </div>
@@ -943,6 +956,7 @@
   const field = id => document.getElementById(id);
   const auth = supabaseClient.auth;
   let mode = 'login', busy = false, recoveryId = '', revision = 0;
+  let recoveryUntil=0, resendAfter=0;
   const modes = {
     login:['Customer Login','Sign in with your verified email.','LOGIN NOW'],
     register:['Create Account','Use at least 12 characters and confirm your email.','REGISTER'],
@@ -958,13 +972,15 @@
     field('authSubtitle').textContent = storeConfigured ? subtitle : subtitle+' Preview only. Test database disconnected.';
     for (const [group,id,visible] of [
       ['nameGroup','authName',mode==='register'],['emailGroup','authEmail',mode!=='reset'],
-      ['passwordGroup','authPassword',mode!=='forgot']
+      ['passwordGroup','authPassword',mode!=='forgot'],
+      ['confirmGroup','authConfirm',mode==='register'||mode==='reset']
     ]) {
       field(group).hidden = !visible;
       field(group).style.display = visible ? 'block':'none';
       field(id).required = visible;
       field(id).disabled = !visible;
     }
+    field('authPassword').maxLength=mode==='login'?1024:128;
     field('authPassword').minLength = mode==='login'?1:12;
     field('authPassword').autocomplete = mode==='login'?'current-password':'new-password';
     field('forgotPasswordLinkRow').style.display = mode==='login'?'block':'none';
@@ -976,18 +992,23 @@
   }
   function openAuthModal(){ if(!busy) authView('login'); }
   function closeAuthModal(){
+    if(mode==='reset' && recoveryId)void handleLogout();
     field('authForm').reset();
     recoveryId = '';
     field('authModal').style.display = 'none';
   }
   function showForgotPasswordView(){ if(!busy) authView('forgot'); }
-  function toggleAuthMode(){ if(!busy) authView(mode==='login'?'register':'login'); }
+  function toggleAuthMode(){ if(busy)return; if(mode==='reset') closeAuthModal(); authView(mode==='login'?'register':'login'); }
 
   function clearCustomer(){
     recoveryId = '';
     revision++;
     currentUser = null;
+    Support.resetView();
     closeDashboardModal();
+    field('userOrdersList').replaceChildren();
+    for(const id of ['dashUserName','dashUserEmail','dashUserAvatar']) field(id).textContent='';
+    field('profileConfirm').value=field('updateProfileName').value='';
     field('currentPassword').value = field('updateProfilePassword').value = '';
     updateAuthNavButton();
   }
@@ -997,6 +1018,7 @@
       const {data:{user},error} = await auth.getUser();
       if(run!==revision) return false;
       if(error || !user?.email_confirmed_at || !user.email) throw Error();
+      if(currentUser?.id!==user.id)Support.resetView();
       currentUser = {id:user.id,email:user.email,full_name:String(user.user_metadata?.full_name||'').slice(0,80)};
       updateAuthNavButton();
       return true;
@@ -1007,50 +1029,76 @@
   }
   auth.onAuthStateChange(event=>{
     if(event==='SIGNED_OUT') clearCustomer();
+    if(event==='TOKEN_REFRESHED') setTimeout(verifyCustomer,0);
   });
   async function initCustomer(){
     if(!storeConfigured) return;
     const url = new URL(location.href);
     const code = url.searchParams.get('code');
-    if(code){
-      url.searchParams.delete('code');
-      history.replaceState(null,'',url);
-      const {error,data} = await auth.exchangeCodeForSession(code);
-      if(error) return alert('Confirmation failed. Open the link in the original browser or sign in again.');
-      if(data.redirectType==='recovery' && data.session && await verifyCustomer() && data.user.id===currentUser.id){
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    const type = fragment.get('type'), token_hash = fragment.get('token_hash');
+    if(code || token_hash || fragment.has('error') || url.searchParams.has('error')){
+      history.replaceState(null,'',url.pathname);
+      const invalid=()=>{
+        authView('forgot');
+        field('authSubtitle').textContent='This link expired or could not be verified. Request a fresh link and open it in the same browser.';
+      };
+      let result;
+      if(token_hash && ['signup','invite','recovery'].includes(type) && /^[a-zA-Z0-9_-]{32,256}$/.test(token_hash)){
+        if(!confirm('Continue with the KEZRBLX email you requested?'))return;
+        result=await auth.verifyOtp({type,token_hash});
+      }else if(code) result=await auth.exchangeCodeForSession(code);
+      else return invalid();
+      const {data,error}=result;
+      if(error || !data.session || !await verifyCustomer() || data.user.id!==currentUser.id)return invalid();
+      if(data.redirectType==='recovery' || (!code && ['recovery','invite'].includes(type))){
         recoveryId = currentUser.id;
+        recoveryUntil=Date.now()+10*60*1000;
         authView('reset');
-      }
+      }else showToast('Email verified. You are signed in.');
       return;
     }
     await verifyCustomer();
   }
-  initCustomer().catch(clearCustomer);
+  initCustomer().catch(()=>{clearCustomer();openAuthModal();field('authSubtitle').textContent='Connection interrupted. Please try again.';});
 
   async function handleAuthSubmit(event){
     event.preventDefault();
     if(busy || !storeConfigured) return;
+    if(['reset','register'].includes(mode) && field('authPassword').value!==field('authConfirm').value){
+      field('authSubtitle').textContent='Passwords do not match.';
+      return;
+    }
     busy = true;
+    field('authSubmitBtn').textContent='Please wait…';
     field('authSubmitBtn').disabled = true;
     const email = field('authEmail').value.trim();
     const password = field('authPassword').value;
+    const submittedMode=mode;
     try {
       if(mode==='forgot'){
+        if(resendAfter>Date.now()){
+          field('authSubtitle').textContent='Please wait a minute before requesting another link.';
+          return;
+        }
+        resendAfter=Date.now()+60000;
         const {error} = await auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/'});
-        if(error && error.status!==400) throw Error();
+        if(error && (!error.status || error.status>=500)) throw Error();
         authView('login');
-        alert('If registered, open the reset link in this same browser.');
+        field('authSubtitle').textContent='If an account exists, check your inbox and spam folder. Open the latest link in this browser.';
         return;
       }
       if(mode==='reset'){
+        if(Date.now()>recoveryUntil){await handleLogout();authView('forgot');field('authSubtitle').textContent='Reset session expired. Request a new link.';return;}
         if(!recoveryId || !await verifyCustomer() || currentUser.id!==recoveryId) throw Error();
-        recoveryId = '';
-        try {
-          if((await auth.updateUser({password})).error) throw Error();
-        } finally {
-          await handleLogout();
-          authView('login');
+        const result=await auth.updateUser({password});
+        if(result.error){
+          field('authSubtitle').textContent='Password update failed. Check your connection or try a different strong password.';
+          return;
         }
+        recoveryId='';
+        await handleLogout();
+        authView('login');
         return alert('Password updated. Please sign in again.');
       }
       if(mode==='register'){
@@ -1067,10 +1115,12 @@
       showToast('Signed in successfully.');
     } catch {
       field('authPassword').value = '';
-      alert('Unable to complete request. Check your credentials or password requirements and try again.');
+      field('authConfirm').value='';
+      field('authSubtitle').textContent='Unable to complete request. Check your connection, credentials and password requirements.';
     } finally {
       busy = false;
       field('authSubmitBtn').disabled = !storeConfigured;
+      if(submittedMode===mode)field('authSubmitBtn').textContent=modes[mode][2];
     }
   }
 
@@ -1179,6 +1229,9 @@
     const full_name = field('updateProfileName').value.trim();
     const password = field('updateProfilePassword').value;
     const current = field('currentPassword').value;
+    const repeated=field('profileConfirm').value;
+    field('profileConfirm').value='';
+    if(password!==repeated || password.length>128)return alert('Check your new password and confirmation.');
     field('currentPassword').value = field('updateProfilePassword').value = '';
     try {
       if(!id || !full_name || full_name.length>80 || !await verifyCustomer() || currentUser.id!==id) throw Error();
@@ -1207,6 +1260,17 @@
     catch { alert('Support logout failed. Clear site cookies on shared devices.'); }
   }
 
+  async function preferences(save){
+    const btn=field('saveAlerts'), orders=field('notifyOrders'), support=field('notifySupport');
+    btn.disabled=true;
+    const {data,error}=await supabaseClient.rpc('kez_preferences',save?{p_orders:orders.checked,p_support:support.checked}:{});
+    if(!error && data){
+      orders.checked=data.orders;support.checked=data.support;
+      btn.disabled=false;
+    }
+    field('alertsNote').textContent=error?'Preferences unavailable. Reopen to retry.':(save?'Saved. ':'')+'Security emails are always enabled.';
+  }
+
   async function loadUserOrders() {
     const container = document.getElementById('userOrdersList');
     container.innerHTML = `<div style="color: var(--muted); font-size: 11px; text-align: center; padding: 20px;"><span class="spinner"></span> Loading orders...</div>`;
@@ -1217,14 +1281,16 @@
     }
 
     let data;
+    const owner=currentUser.id;
     try {
       data = await Support.call({op:'history'});
+      if(currentUser?.id!==owner)return;
     } catch (err) {
       container.textContent = err.message;
       return;
     }
     if (!data.length) {
-      container.textContent = 'No verified orders on this browser. For older orders, contact support.';
+      container.textContent = 'No verified orders on this account. For older orders, contact support.';
       return;
     }
 
@@ -1240,6 +1306,18 @@
         <div class="chat-order-row"><span class="chat-order-label">Status:</span> <span class="chat-order-val" style="color:${o.status === 'Completed' ? '#00e676' : '#ffbd2e'};">${escapeHTML(o.status)}</span></div>
       </div>
     `).join('');
+    for(const [i,card] of Array.from(container.children).entries()){
+      if(data[i].status!=='Processing')continue;
+      const btn=document.createElement('button');
+      btn.className='buy-btn';btn.textContent='Report payment submitted';
+      btn.onclick=async()=>{
+        if(!confirm('Have you sent payment? Staff will verify it separately.'))return;
+        btn.disabled=true;
+        const {error}=await supabaseClient.rpc('kez_payment',{code:data[i].order_id,action:'submitted'});
+        btn.textContent=error?'Already reported or unavailable':'Submitted for verification';
+      };
+      card.append(btn);
+    }
   }
 
   async function fetchLiveExchangeRate() {

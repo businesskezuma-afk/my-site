@@ -1,0 +1,1 @@
+{"name":"kezrblx-marketplace","private":true,"scripts":{"test":"node --test tests/*.test.js"},"engines":{"node":">=22"},"dependencies":{"svix":"2.11.2"},"devDependencies":{"@supabase/supabase-js":"2.121.0","playwright":"1.66.1"}}

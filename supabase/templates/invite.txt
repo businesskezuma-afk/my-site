@@ -1,0 +1,9 @@
+Activate your account
+
+Verify your email and choose a fresh password to access your KEZRBLX profile.
+
+Activate account • {{ .SiteURL }}#type=invite&token_hash={{ .TokenHash }}
+
+Need help? Visit KEZRBLX and select Live Support.
+
+{{ .SiteURL }}

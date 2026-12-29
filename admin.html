@@ -147,6 +147,15 @@
   </div>
 
   <div class="card">
+    <details style="margin-bottom:24px" ontoggle="if(this.open) refreshMail()">
+      <summary class="section-title" style="cursor:pointer">Email delivery</summary>
+      <button class="btn" onclick="refreshMail()">Refresh</button>
+      <label><input type="checkbox" id="failedOnly" onchange="refreshMail()"> Failed and delayed only</label>
+      <p id="mailNote" role="status"></p>
+      <div style="overflow:auto;max-height:360px">
+        <table><thead><tr><th>Date</th><th>Type</th><th>Recipient</th><th>Status</th><th>Attempts</th><th>Action</th></tr></thead><tbody id="mailRows"></tbody></table>
+      </div>
+    </details>
     <div class="section-title">Manage On-Site Orders</div>
     <div style="margin-bottom: 16px;">
       <input type="text" id="orderSearchInput" class="form-control" placeholder="🔎 Search by Order Code (e.g. ORD-XXXXXX)..." oninput="filterOrdersAdmin()">
@@ -354,6 +363,28 @@
   const supabaseClient = marketplaceClient(createClient, supabaseUrl, supabaseKey, true);
 
   let allOrdersData = [];
+  async function refreshMail(retry_id=null){
+    const body=document.getElementById('mailRows'), note=document.getElementById('mailNote');
+    body.replaceChildren();note.textContent='Checking deliveries…';
+    if(!await verifiedAdmin(supabaseClient)){note.textContent='Staff access required.';return;}
+    const {data,error}=await supabaseClient.rpc('kez_mail_admin',{retry_id});
+    if(error){note.textContent='Unable to load or retry this delivery.';return;}
+    const failed=document.getElementById('failedOnly').checked;
+    for(const item of data){
+      if(failed&&!['failed','delayed','bounced','complained','review','suppressed'].includes(item.state))continue;
+      const row=body.insertRow();
+      for(const value of [new Date(item.created_at).toLocaleString(),item.kind,item.recipient,item.state,item.attempts])
+        row.insertCell().textContent=value;
+      const cell=row.insertCell();
+      if(item.retryable){
+        const retry=document.createElement('button');
+        retry.className='btn';retry.textContent='Retry';
+        retry.onclick=()=>{retry.disabled=true;refreshMail(item.id)};
+        cell.append(retry);
+      }
+    }
+    note.textContent='Latest 100 transactional events. Preview delivery is redirected to the test inbox.';
+  }
 
   async function checkSession() {
     const allowed = await verifiedAdmin(supabaseClient);
@@ -533,6 +564,7 @@
 
       const actionButtons = (dbStatus !== 'completed' && dbStatus !== 'cancelled') 
         ? `<button class="btn primary" style="padding: 5px 10px; font-size: 10px; position: relative; z-index: 10;" data-order-status="Completed">Complete</button>
+           <button class="btn" data-payment>Verify payment</button>
            <button class="btn danger" style="padding: 5px 10px; font-size: 10px; position: relative; z-index: 10; margin-left: 5px;" data-order-status="Cancelled">Cancel</button>`
         : `<span style="font-size: 10px; color: var(--muted);">No Actions</span>`;
 
@@ -551,6 +583,13 @@
     }).join('');
     Array.from(tbody.rows).forEach((row,index)=>{
       const order=ordersList[index];
+      const verify=row.querySelector('[data-payment]');
+      if(verify)verify.onclick=async()=>{
+        if(!confirm('Confirm you independently verified payment for '+order.order_id+'?'))return;
+        verify.disabled=true;
+        const {error}=await supabaseClient.rpc('kez_payment',{code:order.order_id,action:'verified'});
+        verify.textContent=error?'No pending submission or unavailable':'Verified';
+      };
       row.querySelectorAll('[data-order-status]').forEach(button=>{
         button.onclick=()=>updateOrderStatus(order.order_id,button.dataset.orderStatus,order.item_id);
       });
