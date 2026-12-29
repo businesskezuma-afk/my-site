@@ -77,3 +77,11 @@ test('Vercel web handlers accept POST only',async()=>{
     assert.equal((await handler.fetch(new Request(env.SITE_URL))).status,405)
   }
 })
+test('Integration email requires its own Preview origin and sandbox',()=>{
+  const integration={...env,VERCEL_GIT_COMMIT_REF:'feature/security-inventory-integration',
+    SITE_URL:'https://kezrblx-git-feature-security-invento-2f4dd6-businesskezuma-2312.vercel.app'}
+  assert.equal(config(integration).prod,false)
+  assert.throws(()=>config({...integration,SITE_URL:env.SITE_URL}))
+  assert.throws(()=>config({...integration,VERCEL_GIT_COMMIT_REF:'other'}))
+  assert.throws(()=>config({...integration,SUPABASE_URL:'https://ytrtivbepvpjbgdtuqrt.supabase.co'}))
+})
