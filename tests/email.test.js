@@ -1,7 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {randomBytes,randomUUID}=require('node:crypto')
-const {Webhook}=require('svix')
 const {transport,dispatch,webhook,config}=require('../lib/transport')
 const {render,messages}=require('../lib/email')
 const {invite}=require('../scripts/invite-legacy.cjs')
@@ -44,6 +43,7 @@ test('outbox uses stable retry key, test recipient, provider response and retry 
   assert.equal(settled[3].provider,'accepted-id')
 })
 test('Svix rejects changed and stale payloads before storage, records signed events',async()=>{
+  const {Webhook}=await import('svix')
   const hook=new Webhook(env.RESEND_WEBHOOK_SECRET)
   const body=JSON.stringify({type:'email.delivered',created_at:new Date().toISOString(),data:{email_id:'example'}})
   let count=0
