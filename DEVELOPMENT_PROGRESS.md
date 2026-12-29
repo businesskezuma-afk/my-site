@@ -94,3 +94,13 @@ Local checks passed for the export, 30 Node tests and both fixture browser suite
 Replaced DOM mutations in the storefront and admin controllers with controlled fields, React views and subscriptions via useSyncExternalStore. React renders the order tools, notices, support messages, sandbox panel, stock lists, delivery history and moderation actions. Effects handle document theme, focus, scrolling and connection cleanup. The image encoder still uses a detached canvas.
 
 The Next export, 30 Node tests and both isolated browser suites passed. The browser clock now advances all active 30-second handlers, including staff session checks. Checkout, MFA, inventory and messages were exercised with fixtures only. No changes to production, DNS or database configuration.
+
+## Item pricing and reservation scheduler
+
+Apply both 20270104 upgrades in order after the reviews and controls wrappers. The item checkout implementation is now named public.kez_before_reviews. Its new implementation parses the database price as a nonnegative decimal, rejects invalid or stale unit prices and calculates totals in numeric without altering catalog columns. Existing Account checkout is unchanged.
+
+The scheduler migration requires pg_cron support and migration-owner permissions. It registers or refreshes one named kez-stock-expiry job every minute, processing up to 100 due reservations per tick. Check cron.job and successful cron.job_run_details entries, monitor overdue holds and keep checkout closed on scheduler failure. Do not install a second worker for the same orders. The inventory lab uses a separate clock.
+
+The encrypted backup was rehearsed only in disposable local PostgreSQL. Restored legacy price values were text. Order, customer, Auth, product and review values were preserved. The local server has no pg_cron build. Only loopback rehearsals on hosts without that extension may set kez.local_rehearsal to on in the migration session. That skips installation and requires a separate timer test. Never use the setting for a hosted migration.
+
+For a fresh disposable cluster run psql -X -f tests/stock-scheduler.sql with psql 16 or later. The integration CI job adds -v with_cron=1 on a separate Linux cluster, replays the schedule migration and waits for a real worker tick using synthetic records only. Neither test should run on a shared database. A Vercel Preview build does not apply database migrations.
