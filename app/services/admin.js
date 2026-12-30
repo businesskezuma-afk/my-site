@@ -44,9 +44,9 @@ export default function start(config){
       set(note,'text','Latest 100 transactional events. Preview delivery is redirected to the test inbox.');
     }
 
-    let pendingFactor=null, checkingLogin=false;
+    let choices=[],pendingFactor=null, checkingLogin=false;
     function resetFactor(){
-      pendingFactor=null;
+      pendingFactor=null; choices=[]; patch('staffFactor',{value:'',custom:[]});
       set('staffCode','value','');
       set('staffQR','src',undefined);
       set('staffQR','hidden',true);
@@ -61,9 +61,13 @@ export default function start(config){
       const mfa=supabaseClient.auth.mfa;
       const factors=await mfa.listFactors();
       if(factors.error)throw Error();
-      const existing=factors.data.totp.find(f=>f.status==='verified');
+      choices=factors.data.totp.filter(f=>f.status==='verified');
+      const existing=choices[0];
       if(existing){
         pendingFactor=existing.id;
+        patch('staffFactor',{value:existing.id,custom:choices.map((f,i)=>({
+          id:f.id,label:(i+1)+' · '+(f.friendly_name||'Authenticator')+(f.created_at?' · '+f.created_at.slice(0,10):'')
+        }))});
         set('staffHint','text','Enter the current code from your authenticator app.');
       }else{
         if(factors.data.all.some(f=>f.status==='verified'))throw Error();
@@ -98,7 +102,9 @@ export default function start(config){
       set('staffNotice','text','Verifying…');
       set('staffCode','value','');
       try{
-        const result=await supabaseClient.auth.mfa.challengeAndVerify({factorId:pendingFactor,code});
+        const factorId=choices.length ? choices.find(f=>f.id===read('staffFactor').value)?.id : pendingFactor;
+        if(!factorId)throw Error();
+        const result=await supabaseClient.auth.mfa.challengeAndVerify({factorId,code});
         if(result.error)throw Error();
         resetFactor();
         if(!await checkSession()){

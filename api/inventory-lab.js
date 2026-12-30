@@ -17,3 +17,5 @@ module.exports=(req,res)=>{
 <img id="preview" alt="Uploaded test banner" hidden>
 <ol id="checks"></ol></main><script type="module" src="/inventory-lab.js"></script></html>`)
 }
+
+module.exports=require('../lib/maintenance.cjs').guard(module.exports)

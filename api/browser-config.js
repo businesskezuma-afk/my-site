@@ -15,3 +15,5 @@ module.exports = function config(req,res){
     labPublicKey:isolated?.apikey
   }))
 }
+
+module.exports=require('../lib/maintenance.cjs').guard(module.exports)

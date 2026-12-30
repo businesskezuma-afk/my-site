@@ -19,6 +19,7 @@ async function start(page){
   const [module,response]=await Promise.all([
     routes[page](),fetch('/api/browser-config',{cache:'no-store'})
   ])
+  if(response.headers.get('X-KEZ-Maintenance')==='1')return null
   if(!response.ok)throw Error('Configuration unavailable')
   return module.default(await response.json())
 }
@@ -49,13 +50,33 @@ export default function Runtime({children,page='home'}){
     window.addEventListener('hashchange',checkLink)
     return ()=>window.removeEventListener('hashchange',checkLink)
   },[page])
+  const [paused,setPaused]=useState(false)
+  useEffect(()=>{
+    if(!services)return
+    const controller=new AbortController()
+    async function check(){
+      try{
+        const r=await fetch('/api/browser-config',{cache:'no-store',signal:controller.signal})
+        if(r.headers.get('X-KEZ-Maintenance')==='1')location.reload()
+      }catch{}
+    }
+    const timer=setInterval(check,30000)
+    window.addEventListener('online',check)
+    window.addEventListener('pageshow',check)
+    return ()=>{clearInterval(timer);controller.abort();window.removeEventListener('online',check);window.removeEventListener('pageshow',check)}
+  },[services])
   const [failed,setFailed]=useState(false)
   useEffect(()=>{
     let mounted=true
     if(!starts.has(page))starts.set(page,start(page))
-    starts.get(page).then(value=>{if(mounted)setServices(value)},()=>{if(mounted)setFailed(true)})
+    starts.get(page).then(value=>{if(mounted){if(value===null)setPaused(true);else setServices(value)}},()=>{if(mounted)setFailed(true)})
     return ()=>{mounted=false}
   },[page])
+  if(paused)return <main role="status" style={{padding:'12vh 6vw',background:'#091310',color:'white',minHeight:'100vh'}}>
+    <h1 style={{color:'#69dbb1'}}>Scheduled maintenance</h1>
+    <p>Ordering and account access are paused. Check your order history before retrying a payment.</p>
+    <button className="btn primary" onClick={()=>location.reload()}>Check again</button>
+  </main>
   return <Services.Provider value={services}>
     <div style={{display:'contents'}} inert={!services} data-marketplace={services?'ready':'loading'}>
       <Ready.Provider value={!!services}>{children}</Ready.Provider>
