@@ -102,3 +102,4 @@ begin
   assert (select count(*)=1 from net.calls where endpoint like '%/api/email-dispatch');
 end $$;
 \ir item-fields.sql
+\ir ../supabase/migrations/20270106000000_private_recovery.sql

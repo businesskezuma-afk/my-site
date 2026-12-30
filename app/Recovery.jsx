@@ -1,4 +1,5 @@
 'use client'
+import Ownership from './Ownership'
 import {useEffect,useRef,useState} from 'react'
 
 function Review({row,run,busy}){
@@ -23,6 +24,7 @@ export default function Recovery({client,admin=false}){
   const [rows,setRows]=useState(null)
   const [note,setNote]=useState('')
   const [busy,setBusy]=useState(false)
+  const [epoch,setEpoch]=useState(0)
   const generation=useRef(0)
   const lock=useRef(false)
   useEffect(()=>{
@@ -30,7 +32,7 @@ export default function Recovery({client,admin=false}){
     const sub=client.auth.onAuthStateChange(event=>{
       if(!['SIGNED_IN','SIGNED_OUT'].includes(event))return
       generation.current++
-      setRows(null);setCode('');setNote('')
+      setEpoch(n=>n+1);setRows(null);setCode('');setNote('')
     })
     return ()=>{generation.current++;sub?.data?.subscription?.unsubscribe()}
   },[client])
@@ -76,6 +78,7 @@ export default function Recovery({client,admin=false}){
       {admin&&<Review row={row} run={run} busy={busy}/>}
       {row.state==='Approved'&&<p>Reopen your dashboard to refresh order history.</p>}
     </article>)}
+    <Ownership key={epoch} client={client} admin={admin}/>
     <style>{`
       .order-recovery{background:#0c1716;color:#e4fff6;padding:16px;border:1px solid #285d4e;border-radius:12px;margin:16px 0;overflow-wrap:anywhere;font:14px/1.55 system-ui}
       .order-recovery summary{color:#76f5bf;font-weight:700;cursor:pointer}

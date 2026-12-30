@@ -19,9 +19,11 @@ export default function RecoveryPreview(){
       const response=await fetch('/api/browser-config',{cache:'no-store'})
       if(response.headers.get('X-KEZ-Maintenance')==='1')return setWarning(messages.paused)
       const config=await response.json()
-      if(!config.inventoryPreview||!config.labSupport||!config.labPublicKey)throw Error()
+      const key=config.inventoryPreview&&config.labSupport?config.labPublicKey:
+        config.kezSandbox?.url==='https://hbldnqkdsigpidachkps.supabase.co'?config.kezSandbox.key:null
+      if(!key)throw Error()
       if(!active)return
-      setClient(createClient('https://hbldnqkdsigpidachkps.supabase.co',config.labPublicKey,{global:authTransport,auth:{
+      setClient(createClient('https://hbldnqkdsigpidachkps.supabase.co',key,{global:authTransport,auth:{
         persistSession:false,detectSessionInUrl:false,storageKey:'sandbox-recovery'
       }}))
       setNotice('Use a verified sandbox customer account.')
