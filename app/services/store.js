@@ -1,3 +1,4 @@
+import {authGate} from './auth-gate.mjs'
 import {formatUnits} from './quantity.mjs'
 import {read,patch,set,resetFormFields} from './fields.js'
 import {publishView} from './views'
@@ -350,7 +351,7 @@ export default function start(config){
       if((await auth.updateUser(update)).error || !await verifyCustomer()) throw Error();
       set('dashUserName','text',currentUser.full_name);
       showToast('Profile updated.');
-    } catch { alert('Profile update failed. Check your session and password requirements.'); }
+    } catch { if(!authGate.isPaused())alert('Profile update failed. Check your session and password requirements.'); }
   }
 
   async function handleLogout(){

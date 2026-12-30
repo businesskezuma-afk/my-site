@@ -17,7 +17,7 @@ export function createAuthGate(send, notify) {
   async function status() {
     try {
       const r = await send('/api/browser-config', {
-        headers:{'X-Auth-Drill':'1'}, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(6000)
+        cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(6000)
       })
       if (r.headers.get('X-KEZ-Maintenance') === '1') return 'paused'
       if (r.ok && typeof (await r.json()).inventoryPreview === 'boolean') return 'open'
@@ -39,7 +39,7 @@ export function createAuthGate(send, notify) {
     // Only repeat the read-only check if a freeze started during the write.
     return stop(await status() === 'paused' ? 'paused' : 'uncertain')
   }
-  return {fetch: guarded, pause: () => { paused = true; notify('paused') }}
+  return {isPaused: () => paused, fetch: guarded, pause: () => { paused = true; notify('paused') }}
 }
 
 export const authGate = createAuthGate((...args) => fetch(...args), detail =>

@@ -6,6 +6,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  const p=await browser.newPage({viewport:{width,height:850},serviceWorkers:'block'})
  p.setDefaultTimeout(5000)
  const user={id:'test',email:'test@example.invalid',email_confirmed_at:new Date().toISOString(),app_metadata:{store_admin:true},factors:['Primary','Backup'].map(id=>({id,friendly_name:id,status:'verified',factor_type:'totp'}))}
+ let dialogs=0
+ p.on("dialog",async d=>{dialogs++;await d.dismiss()})
  let challenges=0,paused=false,selected=''
  await p.route('**/*',r=>{
  const {pathname:path,hostname}=new URL(r.request().url())
@@ -48,7 +50,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  await p.getByRole('button',{name:'Check again'}).click()
  await p.waitForSelector('#loginBtn')
  assert.equal(challenges,1)
- console.log(width,'paused and reopened')
+ paused=true
+ await p.fill('#adminEmail',user.email)
+ await p.fill('#adminPassword','mock-only')
+ await p.click('#loginBtn')
+ await p.getByText(/Blocked requests will not be sent/).waitFor()
+ assert.equal(dialogs,0)
+ console.log(width,'paused and reopened, no login alert')
  await p.close()
  }
  }finally{await browser.close()}

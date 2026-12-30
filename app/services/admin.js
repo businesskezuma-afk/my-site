@@ -156,7 +156,7 @@ export default function start(config){
         await startFactor(data.user);
       } catch {
         await cancelFactor();
-        alert("Staff login unavailable or access denied.");
+        set('staffNotice','text','Staff login unavailable or access denied.');
       } finally {
         set('adminPassword','value','');
         set(btn,'text',"LOG IN");
