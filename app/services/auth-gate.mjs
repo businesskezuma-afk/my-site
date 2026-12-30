@@ -17,7 +17,7 @@ export function createAuthGate(send, notify) {
   async function status() {
     try {
       const r = await send('/api/browser-config', {
-        cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(6000)
+        headers:{'X-Auth-Drill':'1'}, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(6000)
       })
       if (r.headers.get('X-KEZ-Maintenance') === '1') return 'paused'
       if (r.ok && typeof (await r.json()).inventoryPreview === 'boolean') return 'open'
