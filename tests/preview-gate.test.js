@@ -33,7 +33,19 @@ test('security Preview blocks failing or missing tests and skips unrelated build
   assert.deepEqual(readdirSync(join(cwd, 'public')), ['fixture.css'])
   writeFileSync(suite, "throw Error('should not run')")
   assert.equal(run('preview', 'development'), 0)
-  assert.equal(run('production', 'main'), 0)
+  assert.equal(run('production', 'main'), 1)
+  const suites = ['support','inventory','auth','email','release']
+  for (const name of suites) writeFileSync(join(cwd,'tests',name+'.test.js'),"require('node:test')('pass',()=>{})")
+  assert.equal(run('production','main'), 0)
+  assert.equal(run('production',''), 1)
+  assert.equal(run('production','development'), 1)
+  assert.equal(run('preview','feature/security-inventory-integration'), 0)
+  for (const name of suites) {
+    const file = join(cwd,'tests',name+'.test.js')
+    writeFileSync(file,"throw Error('expected failure')")
+    assert.equal(run('production','main'), 1, name)
+    writeFileSync(file,"require('node:test')('pass',()=>{})")
+  }
   assert.equal(run('preview', ''), 1)
   assert.equal(run(''), 1)
 })

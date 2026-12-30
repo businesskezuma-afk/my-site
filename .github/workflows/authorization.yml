@@ -1,8 +1,11 @@
 name: Customer authorization
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches:
+      - main
       - security/customer-auth-rls-migration
       - feature/security-inventory-integration
 
@@ -23,6 +26,6 @@ jobs:
           package-manager-cache: false
       # This suite uses Node built-ins and in-memory Auth and RPC fixtures.
       - name: Test customer order access and support permissions
-        run: node --test tests/support.test.js tests/inventory.test.js tests/auth.test.js
+        run: node --test tests/support.test.js tests/inventory.test.js tests/auth.test.js tests/release.test.js
       - name: Verify Preview blocking with isolated passing and failing fixtures
         run: node --test tests/preview-gate.test.js
