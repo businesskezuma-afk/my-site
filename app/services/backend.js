@@ -1,3 +1,4 @@
+import {authTransport} from './auth-gate.mjs'
 export function createBackend(config, sdk, location=window.location){
   const liveStore = ['kezrblx.xyz','www.kezrblx.xyz','kezrblx.vercel.app'].includes(location.hostname)
   const storeConfigured = liveStore || !!config.kezSandbox
@@ -11,8 +12,8 @@ export function createBackend(config, sdk, location=window.location){
         removeItem: k => (k.endsWith('-code-verifier') ? localStorage : sessionStorage).removeItem(k)
       }, autoRefreshToken:true, persistSession:true, flowType:'pkce', detectSessionInUrl:false
     }
-    if (liveStore) return createClient(url,key,{auth})
-    if (config.kezSandbox) return createClient(config.kezSandbox.url,config.kezSandbox.key,{auth})
+    if (liveStore) return createClient(url,key,{auth,global:authTransport})
+    if (config.kezSandbox) return createClient(config.kezSandbox.url,config.kezSandbox.key,{auth,global:authTransport})
     return createClient('https://offline.invalid','offline',{
       auth:{...auth,persistSession:false,autoRefreshToken:false},
       global:{fetch:async (input,options={})=>{
@@ -25,7 +26,7 @@ export function createBackend(config, sdk, location=window.location){
 
   // General store auth and checkout remain disabled on inventory previews.
   function labSupportClient(admin=false,transport){
-    return sdk('https://hbldnqkdsigpidachkps.supabase.co',config.labPublicKey,{...(transport?{realtime:{transport}}:{}),auth:{
+    return sdk('https://hbldnqkdsigpidachkps.supabase.co',config.labPublicKey,{global:authTransport,...(transport?{realtime:{transport}}:{}),auth:{
       storage:sessionStorage,storageKey:admin?'inventory-lab-staff':'inventory-lab-guest',
       persistSession:admin,autoRefreshToken:admin,detectSessionInUrl:false
     }})

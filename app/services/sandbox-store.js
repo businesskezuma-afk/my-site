@@ -1,3 +1,4 @@
+import {authTransport} from './auth-gate.mjs'
 import {formatUnits} from './quantity.mjs'
 import {read,patch,set} from './fields.js'
 // The inventory Preview never connects the general Supabase client.
@@ -140,7 +141,7 @@ export function createSandboxStore(services){
    }
 
  function admin(create){
-   staff=create('https://hbldnqkdsigpidachkps.supabase.co',services.config.labPublicKey,{auth:{
+   staff=create('https://hbldnqkdsigpidachkps.supabase.co',services.config.labPublicKey,{global:authTransport,auth:{
      storage:sessionStorage,storageKey:'inventory-lab-staff',detectSessionInUrl:false
    }})
    patch('sandbox',{enabled:true,chat:services.config.labSupport})

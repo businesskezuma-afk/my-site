@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
 import {createClient} from '@supabase/supabase-js'
+import {authTransport,messages} from '../services/auth-gate.mjs'
 import Recovery from '../Recovery'
 
 // Standalone customer session only on the inventory integration Preview.
@@ -8,20 +9,25 @@ export default function RecoveryPreview(){
   const [client,setClient]=useState(null)
   const [ready,setReady]=useState(false)
   const [notice,setNotice]=useState('Checking sandbox…')
+  const [warning,setWarning]=useState('')
   const [busy,setBusy]=useState(false)
   useEffect(()=>{
+    const notify=e=>setWarning(messages[e.detail])
+    window.addEventListener('kez-auth-status',notify)
     let active=true
     async function start(){
-      const config=await (await fetch('/api/browser-config',{cache:'no-store'})).json()
+      const response=await fetch('/api/browser-config',{cache:'no-store'})
+      if(response.headers.get('X-KEZ-Maintenance')==='1')return setWarning(messages.paused)
+      const config=await response.json()
       if(!config.inventoryPreview||!config.labSupport||!config.labPublicKey)throw Error()
       if(!active)return
-      setClient(createClient('https://hbldnqkdsigpidachkps.supabase.co',config.labPublicKey,{auth:{
+      setClient(createClient('https://hbldnqkdsigpidachkps.supabase.co',config.labPublicKey,{global:authTransport,auth:{
         persistSession:false,detectSessionInUrl:false,storageKey:'sandbox-recovery'
       }}))
       setNotice('Use a verified sandbox customer account.')
     }
     start().catch(()=>{if(active)setNotice('Available only on the inventory integration Preview.')})
-    return ()=>{active=false}
+    return ()=>{active=false;window.removeEventListener('kez-auth-status',notify)}
   },[])
   async function login(e){
     e.preventDefault()
@@ -36,6 +42,7 @@ export default function RecoveryPreview(){
     }catch{form.reset();setNotice('Sign-in failed. Check the sandbox credentials.')}
     finally{setBusy(false)}
   }
+  if(warning)return <main role="alert">{warning} <button onClick={()=>location.replace(location.pathname)}>Check again</button></main>
   return <main style={{background:'#081210',color:'#e4fff6',minHeight:'100vh',padding:'5vw',fontFamily:'system-ui'}}>
     <section style={{maxWidth:540,margin:'auto'}}>
       <strong style={{color:'#69deb2'}}>KEZRBLX / SANDBOX</strong>

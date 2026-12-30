@@ -237,7 +237,7 @@ export default function start(config){
         }
         resendAfter=Date.now()+60000;
         const {error} = await auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/'});
-        if(error && (!error.status || error.status>=500)) throw Error();
+        if(error && (!error.status || error.status===409 || error.status>=500)) throw Error();
         authView('login');
         set('authSubtitle','text','If an account exists, check your inbox and spam folder. Open the latest link in this browser.');
         return;

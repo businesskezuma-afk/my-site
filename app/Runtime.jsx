@@ -1,5 +1,6 @@
 'use client'
 
+import {authGate,messages} from './services/auth-gate.mjs'
 import {useField} from './Control'
 import {createContext,useContext,useEffect,useState} from 'react'
 
@@ -51,20 +52,29 @@ export default function Runtime({children,page='home'}){
     return ()=>window.removeEventListener('hashchange',checkLink)
   },[page])
   const [paused,setPaused]=useState(false)
+  const [warning,setWarning]=useState('')
   useEffect(()=>{
-    if(!services)return
+    function notice({detail}){
+      if(detail==='paused')setPaused(true)
+      else setWarning(messages[detail])
+    }
+    window.addEventListener('kez-auth-status',notice)
+    return ()=>window.removeEventListener('kez-auth-status',notice)
+  },[])
+  useEffect(()=>{
+    if(!services||paused)return
     const controller=new AbortController()
     async function check(){
       try{
         const r=await fetch('/api/browser-config',{cache:'no-store',signal:controller.signal})
-        if(r.headers.get('X-KEZ-Maintenance')==='1')location.reload()
+        if(r.headers.get('X-KEZ-Maintenance')==='1')authGate.pause()
       }catch{}
     }
     const timer=setInterval(check,30000)
     window.addEventListener('online',check)
     window.addEventListener('pageshow',check)
     return ()=>{clearInterval(timer);controller.abort();window.removeEventListener('online',check);window.removeEventListener('pageshow',check)}
-  },[services])
+  },[services,paused])
   const [failed,setFailed]=useState(false)
   useEffect(()=>{
     let mounted=true
@@ -74,13 +84,16 @@ export default function Runtime({children,page='home'}){
   },[page])
   if(paused)return <main role="status" style={{padding:'12vh 6vw',background:'#091310',color:'white',minHeight:'100vh'}}>
     <h1 style={{color:'#69dbb1'}}>Scheduled maintenance</h1>
-    <p>Ordering and account access are paused. Check your order history before retrying a payment.</p>
-    <button className="btn primary" onClick={()=>location.reload()}>Check again</button>
+    <p>{messages.paused} Check your order history before retrying a payment.</p>
+    <button className="btn primary" onClick={()=>location.replace(location.pathname)}>Check again</button>
   </main>
   return <Services.Provider value={services}>
     <div style={{display:'contents'}} inert={!services} data-marketplace={services?'ready':'loading'}>
       <Ready.Provider value={!!services}>{children}</Ready.Provider>
     </div>
+    {warning&&<div role="alert" style={{position:'fixed',inset:'12px 12px auto',padding:16,zIndex:2147483647,background:'#09241c',color:'white'}}>
+      {warning} <button className="btn" onClick={()=>setWarning('')}>Dismiss</button>
+    </div>}
     {failed&&<div role="alert">Page could not load. <button onClick={()=>location.reload()}>Retry</button></div>}
   </Services.Provider>
 }
