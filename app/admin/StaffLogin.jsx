@@ -3,7 +3,7 @@ import {set} from '../services/fields'
 import { useServices } from '../Runtime'
 export default function StaffLogin() {
   const services=useServices()
-  const factors=useField('staffFactor').custom||[]
+  const factors=useField('staffChoices').custom||[]
   const busy=useField('verifyStaff').disabled
   return <>
     <Control as="div" id="loginOverlay" className="login-overlay">

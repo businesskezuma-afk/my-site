@@ -46,7 +46,7 @@ export default function start(config){
 
     let choices=[],pendingFactor=null, checkingLogin=false;
     function resetFactor(){
-      pendingFactor=null; choices=[]; patch('staffFactor',{value:'',custom:[]});
+      pendingFactor=null; choices=[]; set('staffFactor','value',''); set('staffChoices','custom',[]);
       set('staffCode','value','');
       set('staffQR','src',undefined);
       set('staffQR','hidden',true);
@@ -65,7 +65,8 @@ export default function start(config){
       const existing=choices[0];
       if(existing){
         pendingFactor=existing.id;
-        patch('staffFactor',{value:existing.id,custom:choices.map((f,i)=>({
+        set('staffFactor','value',existing.id);
+        patch('staffChoices',{custom:choices.map((f,i)=>({
           id:f.id,label:(i+1)+' · '+(f.friendly_name||'Authenticator')+(f.created_at?' · '+f.created_at.slice(0,10):'')
         }))});
         set('staffHint','text','Enter the current code from your authenticator app.');
