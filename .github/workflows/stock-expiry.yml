@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/stock-expiry.yml'
       - 'supabase/migrations/**'
+      - 'supabase/release/**'
       - 'tests/*.sql'
 permissions:
   contents: read

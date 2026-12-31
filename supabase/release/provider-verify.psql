@@ -1,0 +1,14 @@
+-- Run via psql -X in a dedicated observer session with the original digest.
+\set ON_ERROR_STOP on
+begin isolation level read committed read only;
+set local search_path=pg_catalog;
+set local statement_timeout='10s';
+\ir provider-check.sql
+select (:'expected_provider_digest' ~ '^[0-9a-f]{64}$'
+ and current_setting('kez.provider_digest')=:'expected_provider_digest') as unchanged \gset
+\if :unchanged
+  rollback;
+\else
+  rollback;
+  do $$begin raise exception 'provider state changed, keep HOLD'; end$$;
+\endif

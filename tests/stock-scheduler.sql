@@ -1,6 +1,16 @@
 -- Disposable fixture database only. This file creates test roles and objects.
 \set ON_ERROR_STOP on
 set plpgsql.check_asserts=on;
+\if :{?with_cron}
+  -- Exercise installation and repeatability without leaving a worker behind.
+  begin;
+  do $$begin assert to_regclass('cron.job') is null; end$$;
+  \ir ../supabase/release/bootstrap.sql
+  \ir ../supabase/release/bootstrap.sql
+  do $$begin assert not exists(select from cron.job); end$$;
+  rollback;
+  do $$begin assert to_regclass('cron.job') is null; end$$;
+\endif
 \ir controls-db.sql
 \ir ../supabase/migrations/20270104000000_item_price.sql
 begin;

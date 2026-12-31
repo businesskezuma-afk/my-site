@@ -16,13 +16,42 @@ from AGENTS.md. A successful build does not grant either approval.
    against the restored baseline. Empty migration history does not establish
    missing objects. Record applied, missing or partial per file. Stop on drift
    and rehearse any reconciliation before changing production.
-3. Confirm pg_cron support, job ownership, MFA recovery and admin bootstrap.
-   Keep the legacy app offline during incompatible Auth and RLS changes.
+3. Stop upstream Auth, Storage, direct clients, callbacks, workers and retries.
+   Drain transactions and HTTP queues. Confirm MFA recovery and admin access.
+   Keep upstream isolation in place across both transactions and the backup gap.
+   A maintenance banner alone cannot stop direct requests.
+4. Require the operator package to run `supabase/release/isolate.sql` inside
+   both transactions before changes. Stop on missing privileges, busy tables or
+   pending work. Never grant extra rights on provider tables to force a pass.
+   Transaction locks expire at commit. Keep the application gate held.
+
+## Restricted provider tables
+
+Keep the strict transaction lock gate. If it rejects a managed table, stop.
+Do not grant new access, disable RLS or add triggers to provider tables.
+Monitor auth.schema_migrations, storage.migrations, storage.buckets_vectors
+and storage.vector_indexes with `supabase/release/provider-check.sql` under
+the database operator in fresh read-only READ COMMITTED transactions. Use
+ON_ERROR_STOP, a short statement timeout and search_path pg_catalog.
+Record the returned digest at drain. Run `supabase/release/provider-verify.psql`
+with that same expected_provider_digest after snapshot, before migration and
+before reopening. Any mismatch, busy table, unexpected grant, missing coverage
+or vector data requires a new review and backup.
+
+ACCESS SHARE blocks destructive DDL but permits provider writes. Matching
+digests are evidence of stable observations only. Keep Auth traffic, signed
+uploads, vector clients and provider migrations quiescent. If the provider
+cannot guarantee a maintenance window, retain HOLD for any release requiring
+project-wide isolation. Do not treat a successful observation as a lock.
 
 ## Database window only
 
-Use docs-phase1.sha256 in line order for outstanding migrations only.
-Never run sandbox SQL, fixtures or a blanket push. Stop on the first error.
+Use the reviewed transaction built from all 15 files in docs-phase1.sha256
+order only for its reconciled baseline. If already applied or partial, stop
+and reconcile before generating a new candidate. Never run sandbox fixtures.
+Run `supabase/release/bootstrap.sql` inside the migration transaction before
+step 1. Require a clean cron namespace or a compatible idle installation.
+No intermediate commits. Roll back on the first error.
 
 | Lines | Dependency order | Check before continuing |
 | --- | --- | --- |
@@ -31,9 +60,15 @@ Never run sandbox SQL, fixtures or a blanket push. Stop on the first error.
 | 7–10 | Activity → reviews → controls → order recovery | Preserve historical rows, require verified ownership for claims |
 | 11–14 | Price → stock expiry → job reconciliation → item fields | Validate text prices, counts, quantities and reservation totals |
 
-Check one active minute job each for kez-stock-expiry and kez-support-expire.
-Review actual outcomes and job history. Keep customer writes closed until the
-approved compatible build passes login, checkout and admin checks.
+| 15 | Private recovery and UUID transfers | Verify private kez-recovery bucket, restrictive policy, transfer ledger and restricted file RPC |
+
+Before commit, disable both scheduled jobs in the same transaction. Require
+one inactive minute job each for kez-stock-expiry and kez-support-expire,
+with the expected owner, database and command. Verify zero active jobs,
+15 ledger entries and restored write guards from a fresh session after commit.
+Keep customer writes closed until the approved compatible build passes login,
+checkout and admin checks. Only after separate authorization release the gate
+and resume the two jobs. Check execution history and deduplication.
 
 ## Auth and email handoff
 
