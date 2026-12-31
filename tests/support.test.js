@@ -92,3 +92,24 @@ test('customer principal is bound to verified token, forged body owner is ignore
     assert.equal(r.code,valid?200:403)
   }
 })
+
+test('quantity checkout validates snapshots and rejects discount overrides',()=>{
+  const order={op:'checkout',request:randomUUID(),name:'Tester',contact:'tester@example.invalid',payment:'GCash',item:'ITEM',quantity:2,unitPrice:30}
+  assert.equal(parse(order).arg.quantity,2)
+  for(const mutation of [{quantity:0},{quantity:-1},{quantity:1.3},{quantity:'2'},{unitPrice:-1},{discount:100},{quantity:1000001}])
+    assert.throws(()=>parse({...order,...mutation}))
+})
+
+test('reviews accept critical feedback but reject invalid codes, stars and empty text',()=>{
+  const review={op:'review',request:randomUUID(),name:'Tester',code:'ORD-TEST1024',rating:2,feedback:'Slow delivery'}
+  assert.equal(parse(review).arg.rating,2)
+  for(const change of [{rating:0},{rating:6},{rating:1.5},{rating:'1'},{feedback:' '},{feedback:'a'.repeat(2001)},{code:'123'}])
+    assert.throws(()=>parse({...review,...change}))
+})
+
+test('checkout gives a specific response when a payment option has been disabled',async()=>{
+ const body={op:'checkout',request:randomUUID(),name:'Test',contact:'test@example.invalid',payment:'GCash',item:'ITEM',quantity:1,unitPrice:30}
+ const result=await call(body,async(url,opt)=>Response.json(JSON.parse(opt.body).op==='limit'?true:{error:'payment_disabled'}))
+ assert.equal(result.code,422)
+ assert.throws(()=>parse({...body,payment:'invalid'}))
+})

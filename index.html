@@ -443,7 +443,7 @@
 </style>
 <link rel="stylesheet" href="storefront.css">
 <link rel="stylesheet" href="support.css">
-</head>
+<link rel="stylesheet" href="market.css"><script src="activity.js"></script><script src="stock.js"></script></head>
 <body>
 <header class="store-nav">
 <div class="nav-inner">
@@ -534,8 +534,8 @@
   </div>
 
   <div class="live-ticker">
-    <span class="ticker-badge">Live Feed</span>
-    <span id="tickerText">🔥 Juan D. successfully purchased Roblox Blox Fruits account via GCash!</span>
+    <span class="ticker-badge">Store notice</span>
+    <span id="tickerText">Check current availability before ordering.</span>
   </div>
 
   <div class="catalog-heading" id="catalog"><h2>Browse listings</h2><span>Live inventory</span></div>
@@ -569,7 +569,7 @@
       </select>
 
       <div class="sort-wrapper">
-        <select id="sortSelect" class="sort-select" onchange="changeSort(this.value)">
+        <select id="sortSelect" class="sort-select" onchange="changeSort(this.value)"><option value="newest">Newest listings</option>
           <option value="default">SORT: DEFAULT</option>
           <option value="low">PRICE: LOW TO HIGH</option>
           <option value="high">PRICE: HIGH TO LOW</option>
@@ -579,7 +579,7 @@
   </div>
 
   <div id="message" class="message"></div>
-  <div id="accountGrid" class="account-grid"></div>
+<div id="accountGrid" class="account-grid"></div>
   <div id="paginationContainer" class="pagination-container" style="display:none;"></div>
 
   <div class="payment-methods-section">
@@ -599,7 +599,7 @@
       </div>
       <div class="faq-item">
         <div class="faq-q">How fast are account details delivered?</div>
-        <div class="faq-a">Instantly after your payment (GCash / MariBank) is confirmed, full account details will be provided to you.</div>
+        <div class="faq-a">Instantly after your payment is confirmed, full account details will be provided to you.</div>
       </div>
       <div class="faq-item">
         <div class="faq-q">Are the accounts and items safe?</div>
@@ -607,7 +607,7 @@
       </div>
       <div class="faq-item">
         <div class="faq-q">What payment methods are available?</div>
-        <div class="faq-a">We accept GCash and MariBank for fast and easy transactions.</div>
+        <div id="paymentHelp" class="faq-a">We accept GCash and MariBank for fast and easy transactions.</div>
       </div>
     </div>
   </div>
@@ -633,7 +633,7 @@
         <br>Transactions are handled through Facebook or On-Site Checkout.
       </div>
       <div class="facebook-buttons">
-        <a href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer" class="facebook-btn">📱 MAIN FACEBOOK</a>
+        <a data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer" class="facebook-btn">📱 MAIN FACEBOOK</a>
         <a href="https://www.facebook.com/profile.php?id=61594901001557" target="_blank" rel="noopener noreferrer" class="facebook-btn">📱 SECOND FACEBOOK</a>
       </div>
     </div>
@@ -696,19 +696,23 @@
       <div class="dashboard-avatar" id="dashUserAvatar">U</div>
       <div class="dashboard-user-info">
         <h3 id="dashUserName">User Account</h3>
-        <p id="dashUserEmail">---</p>
+        <p id="dashUserEmail">---</p><span id="verifiedEmail" class="kstock"></span>
       </div>
     </div>
 
+    <div id="orderCounts" class="stats"></div>
     <div class="dashboard-tabs">
-      <button class="dash-tab-btn active" id="tabBtnOrders" onclick="switchDashTab('orders')">📦 Orders</button>
-      <button class="dash-tab-btn" id="tabBtnWishlist" onclick="switchDashTab('wishlist')">❤️ Wishlist (<span id="wishlistCountDash">0</span>)</button>
-      <button class="dash-tab-btn" id="tabBtnProfile" onclick="switchDashTab('profile')">⚙️ Settings</button>
+      <button class="dash-tab-btn active" id="tabBtnOrders" onclick="switchDashTab('orders')">Orders</button>
+      <button class="dash-tab-btn" id="tabBtnWishlist" onclick="switchDashTab('wishlist')">Wishlist (<span id="wishlistCountDash">0</span>)</button>
+      <button class="dash-tab-btn" id="tabBtnProfile" onclick="switchDashTab('profile')">Settings</button>
+      <button class="dash-tab-btn" id="tabBtnInbox" onclick="switchDashTab('inbox')"><svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg> Alerts <span id="inboxCount"></span></button>
     </div>
 
-    <!-- ORDERS TAB -->
+    <div id="dashTabInbox" style="display:none"><div class="kline"><strong>Notifications</strong><button class="kbtn" onclick="Activity.inbox(false,0)">Mark all read</button></div><div id="inboxRows" role="status"></div></div>
+    <div class="kline"><button class="kbtn" onclick="closeDashboardModal();Support.toggle()">Live support</button><a href="#faq" onclick="closeDashboardModal()">FAQs</a></div>
     <div id="dashTabOrders">
       <div style="font-size: 11px; font-weight: 900; color: var(--green-light); margin-bottom: 8px; text-transform: uppercase;">Recent Orders & Status</div>
+      <div class="kbar"><label>Find an order<input id="orderSearch" type="search" placeholder="Order ID, item or game" oninput="Activity.filter()"></label><label>Status<select id="orderState" onchange="Activity.filter()"><option value="">All statuses</option><option>Processing</option><option>Pending</option><option>Completed</option><option>Cancelled</option></select></label></div><div id="orderHint" role="status"></div>
       <div id="userOrdersList" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;">
         <div style="color: var(--muted); font-size: 11px; text-align: center; padding: 20px;"><span class="spinner"></span> Loading orders...</div>
       </div>
@@ -731,7 +735,14 @@
         <button id="saveAlerts" disabled class="buy-btn" type="button" onclick="preferences(true)">Save email preferences</button>
         <p id="alertsNote" role="status">Security emails are always enabled.</p>
       </details>
+      <details class="kpanel"><summary>Email and sessions</summary>
+      <label>New email address<input id="nextEmail" type="email" autocomplete="email" maxlength="254"></label>
+      <div class="kline"><button class="kbtn" onclick="Activity.security('email',this)">Request change</button>
+      <button class="kbtn" onclick="Activity.security('sessions',this)">Sign out other sessions</button>
+      <button class="kbtn" onclick="closeDashboardModal();showForgotPasswordView()">Reset password</button></div><p id="securityNote" role="status"></p></details>
       <form onsubmit="handleUpdateProfile(event)">
+        <div class="kpanel"><div class="kgrid"><label>Roblox username (optional)<input id="robloxName" maxlength="20" pattern="[A-Za-z0-9_]{3,20}"></label><label>Contact (optional)<input id="profileContact" maxlength="120"></label></div>
+        <label class="kline"><input id="promos" type="checkbox"> Opt in to promotional emails</label></div>
         <div class="checkout-form-group">
           <label>Update Full Name</label>
           <input type="text" id="updateProfileName" class="checkout-input" placeholder="Enter new full name" required>
@@ -758,7 +769,7 @@
     <button class="chat-close-btn" onclick="Support.toggle()">✕</button>
   </div>
   <div class="support-tools">
-    <button id="askHuman">Talk to a person</button><a href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer">Facebook</a>
+    <button id="askHuman">Talk to a person</button><a data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer">Facebook</a>
     <span>AI support · English / Tagalog / Taglish. Recent messages may go to OpenAI. Never share passwords, OTPs or payment details.</span>
   </div>
   <div class="chat-body" id="chatBodyContainer" role="log"><div class="chat-agent-msg">Hi! Kumusta? Send an ORD- code from your checkout browser or ask about the store.</div></div>
@@ -789,7 +800,12 @@
         <div class="modal-title">Complete Your Order</div>
         <div class="modal-subtitle">Item ID: <b id="checkoutItemId" style="color:var(--text);">---</b> | Price: <b id="checkoutItemPrice" style="color:var(--green-light);">---</b></div>
         
-        <div class="checkout-tabs">
+        <section class="kpanel" id="quantityBox" hidden>
+<strong id="qtyName"></strong><p id="qtyDesc"></p>
+<div class="kbar"><button type="button" aria-label="Decrease quantity" onclick="Stock.step(-1)">−</button>
+<label>Quantity <input type="number" id="units" min="1" value="1" oninput="Stock.update()"></label>
+<button type="button" aria-label="Increase quantity" onclick="Stock.step(1)">+</button></div>
+<div id="qtySummary" aria-live="polite"></div></section><div class="checkout-tabs">
           <button class="checkout-tab-btn active" id="tabOnSite" onclick="switchCheckoutMode('onsite')">🛒 On-Site Checkout</button>
           <button class="checkout-tab-btn" id="tabFb" onclick="switchCheckoutMode('fb')">💬 Order via Facebook</button>
         </div>
@@ -818,14 +834,15 @@
         <div id="modeFb" style="display: none;">
           <div class="step-list" style="color: var(--muted); font-size: 12px; line-height: 1.6; padding: 10px 0;">
             <div class="step-item" style="margin-bottom: 8px;"><b>Step 1:</b> Copy the <b>Item ID</b> above.</div>
-            <div class="step-item"><b>Step 2:</b> Message me on Facebook (<a href="https://www.facebook.com/mark.bnsacc1" target="_blank" style="color: var(--green-light); text-decoration: underline;">Main FB</a> or <a href="https://www.facebook.com/profile.php?id=61594901001557" target="_blank" style="color: var(--green-light); text-decoration: underline;">Second FB</a>) and send the ID of the item you want to buy.</div>
+            <div class="step-item"><b>Step 2:</b> Message me on Facebook (<a data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" style="color: var(--green-light); text-decoration: underline;">Main FB</a> or <a href="https://www.facebook.com/profile.php?id=61594901001557" target="_blank" style="color: var(--green-light); text-decoration: underline;">Second FB</a>) and send the ID of the item you want to buy.</div>
           </div>
         </div>
 
         <div id="orderSuccessView" style="display: none;" class="success-order-box">
           <div style="font-size: 26px; margin-bottom: 6px;">🎉</div>
           <div style="font-size: 15px; font-weight: 900; color: var(--text); margin-bottom: 4px;">Order Placed Successfully!</div>
-          <div class="order-id-highlight" id="successOrderCode">ORD-XXXXXX</div>
+          <p id="holdReceipt"></p><button class="kbtn" onclick="Stock.copy(this,field('successOrderCode').textContent)">Copy order code</button>
+<div class="order-id-highlight" id="successOrderCode">ORD-XXXXXX</div>
           
           <div class="order-instruction-box">
             <b>PLEASE NOTE:</b> Copy your <b>Order Code</b> and send it to our <b>Live Support Chat</b> from this browser to check status. Save your code. Signing out or clearing cookies ends self-service access.
@@ -848,7 +865,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/api/browser-config"></script>
-<script src="marketplace-client.js"></script>
+<script src="marketplace-client.js"></script><script src="store-controls.js"></script><script src="sandbox-store.js"></script>
 <script src="support-client.js"></script>
 <script>
   const ITEMS_PER_PAGE = 20;
@@ -865,7 +882,7 @@
   let currentCategory = "all";
   let currentTypeFilter = "all";
   let currentSearch = "";
-  let currentSort = "default";
+  let currentSort = "default";document.getElementById('sortSelect').value='default';
   let currentCurrency = localStorage.getItem('kezrblx_currency') || "PHP";
   let liveUsdToPhpRate = 62.84; 
   let selectedCheckoutItem = null;
@@ -909,8 +926,7 @@
     const savedTheme = localStorage.getItem('kezrblx_theme');
     let initialTheme = savedTheme;
     if (!initialTheme) {
-      const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
-      initialTheme = prefersLight ? 'light' : 'dark';
+      initialTheme = 'dark';
     }
     document.documentElement.setAttribute('data-theme', initialTheme);
     window.addEventListener('DOMContentLoaded', () => {
@@ -1004,6 +1020,7 @@
     recoveryId = '';
     revision++;
     currentUser = null;
+    Activity.clear()
     Support.resetView();
     closeDashboardModal();
     field('userOrdersList').replaceChildren();
@@ -1019,7 +1036,7 @@
       if(run!==revision) return false;
       if(error || !user?.email_confirmed_at || !user.email) throw Error();
       if(currentUser?.id!==user.id)Support.resetView();
-      currentUser = {id:user.id,email:user.email,full_name:String(user.user_metadata?.full_name||'').slice(0,80)};
+      currentUser = {id:user.id,email:user.email,verified:!!user.email_confirmed_at,roblox:String(user.user_metadata?.roblox||'').slice(0,20),contact:String(user.user_metadata?.contact||'').slice(0,120),promos:user.user_metadata?.promos===true,full_name:String(user.user_metadata?.full_name||'').slice(0,80)};
       updateAuthNavButton();
       return true;
     } catch {
@@ -1060,6 +1077,11 @@
     }
     await verifyCustomer();
   }
+  // A pasted email link may navigate only the fragment of an already open tab.
+  window.addEventListener('hashchange',()=>{
+    const params=new URLSearchParams(location.hash.slice(1));
+    if(params.has('token_hash')||params.has('error')) location.reload();
+  });
   initCustomer().catch(()=>{clearCustomer();openAuthModal();field('authSubtitle').textContent='Connection interrupted. Please try again.';});
 
   async function handleAuthSubmit(event){
@@ -1130,6 +1152,11 @@
     document.getElementById('dashUserEmail').textContent = currentUser.email;
     document.getElementById('dashUserAvatar').textContent = (currentUser.full_name || currentUser.email).charAt(0).toUpperCase();
     document.getElementById('updateProfileName').value = currentUser.full_name || '';
+    field('robloxName').value=currentUser.roblox
+    field('profileContact').value=currentUser.contact
+    field('promos').checked=currentUser.promos
+    field('verifiedEmail').textContent=currentUser.verified?'Email verified':'Confirmation pending'
+    Activity.start()
     
     const countEl = document.getElementById('wishlistCountDash');
     if(countEl) countEl.textContent = wishlist.length;
@@ -1157,6 +1184,9 @@
     btnWishlist.classList.remove('active');
     btnProfile.classList.remove('active');
 
+    field('dashTabInbox').style.display=tab==='inbox'?'block':'none'
+    field('tabBtnInbox').classList.toggle('active',tab==='inbox')
+    if(tab==='inbox'){Activity.inbox();return}
     if (tab === 'orders') {
       tabOrders.style.display = 'block';
       btnOrders.classList.add('active');
@@ -1211,11 +1241,11 @@
             <div>
               <div class="chat-order-title">${escapeHTML(acc.game)} (ID: ${escapeHTML(acc.id)})</div>
               <div style="font-size: 10px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;">${escapeHTML(detailsText)}</div>
-              <div style="font-size: 11px; color: var(--green-light); font-weight: bold; margin-top: 2px;">${escapeHTML(formatPrice(acc.price))}</div>
+              <div style="font-size: 11px; color: var(--green-light); font-weight: bold; margin-top: 2px;">${escapeHTML(formatPrice(acc.price))} ${Stock.badge(acc)}</div>
             </div>
           </div>
           <div style="display: flex; gap: 6px; flex-shrink: 0;">
-            <button class="buy-btn" style="padding: 6px 12px; font-size: 10px;" data-value="${escapeHTML(acc.id)}" onclick="closeDashboardModal(); openCheckoutModal(this.dataset.value)">Buy</button>
+            <button class="buy-btn" style="padding: 6px 12px; font-size: 10px;" data-value="${escapeHTML(acc.id)}" ${Stock.can(acc)?'':'disabled'} onclick="closeDashboardModal(); openCheckoutModal(this.dataset.value)">Buy</button>
             <button class="buy-btn" style="padding: 6px 10px; font-size: 10px; background: #ff5f56; color: #fff;" data-value="${escapeHTML(acc.id)}" onclick="toggleWishlist(this.dataset.value); loadUserWishlistDetails();">Remove</button>
           </div>
         </div>
@@ -1235,7 +1265,7 @@
     field('currentPassword').value = field('updateProfilePassword').value = '';
     try {
       if(!id || !full_name || full_name.length>80 || !await verifyCustomer() || currentUser.id!==id) throw Error();
-      const update = {data:{full_name}};
+      const update = {data:{full_name,roblox:field('robloxName').value.trim(),contact:field('profileContact').value.trim(),promos:field('promos').checked}};
       if(password){
         if(!current || password.length<12) throw Error();
         const {data,error} = await auth.signInWithPassword({email:currentUser.email,password:current});
@@ -1285,6 +1315,8 @@
     try {
       data = await Support.call({op:'history'});
       if(currentUser?.id!==owner)return;
+      if(!Array.isArray(data))throw Error('Order history unavailable.')
+      Activity.counts(data)
     } catch (err) {
       container.textContent = err.message;
       return;
@@ -1306,8 +1338,9 @@
         <div class="chat-order-row"><span class="chat-order-label">Status:</span> <span class="chat-order-val" style="color:${o.status === 'Completed' ? '#00e676' : '#ffbd2e'};">${escapeHTML(o.status)}</span></div>
       </div>
     `).join('');
+    Activity.filter();
     for(const [i,card] of Array.from(container.children).entries()){
-      if(data[i].status!=='Processing')continue;
+      Stock.history(card,data[i]);Activity.order(card,data[i]);if(data[i].payment||data[i].status!=='Processing'||data[i].inventory_state&&(data[i].inventory_state!=='held'||Date.parse(data[i].reserved_until)<=Date.now()))continue;
       const btn=document.createElement('button');
       btn.className='buy-btn';btn.textContent='Report payment submitted';
       btn.onclick=async()=>{
@@ -1352,19 +1385,6 @@
     }
   }
 
-  const tickerMessages = [
-    "🔥 Mark S. successfully purchased Roblox Steal an Egg account via GCash!",
-    "⚡ Kyla R. bought Minecraft Full Access account via MariBank!",
-    "🚀 John D. grabbed a Blox Fruits account securely!",
-    "💎 Sarah M. completed a Digital Goods transaction instantly!"
-  ];
-  let tickerIndex = 0;
-  setInterval(() => {
-    tickerIndex = (tickerIndex + 1) % tickerMessages.length;
-    const tickerEl = document.getElementById('tickerText');
-    if(tickerEl) tickerEl.textContent = tickerMessages[tickerIndex];
-  }, 5000);
-
   async function loadSettings() {
     try {
       const { data } = await supabaseClient
@@ -1398,7 +1418,7 @@
         .eq('key', 'shop_status')
         .single();
 
-      const status = data ? data.value : (localStorage.getItem('shop_availability') || 'online');
+      const status = data ? data.value : 'online';
       const badge = document.getElementById('onlineBadgeContainer');
       const dot = document.getElementById('onlineDot');
       const text = document.getElementById('onlineText');
@@ -1444,34 +1464,35 @@
     const account = accounts.find(a => String(a.id) === String(itemId));
     if(!account) return;
 
-    selectedCheckoutItem = { id: account.id, price: formatPrice(account.price), game: account.game };
+    selectedCheckoutItem = { listing_type:account.listing_type,unitPrice:Number(account.price),id: account.id, price: formatPrice(account.price), game: account.game };
     document.getElementById("checkoutItemId").textContent = account.id;
     document.getElementById("checkoutItemPrice").textContent = formatPrice(account.price);
     
+    Stock.open(account);
     const previewContainer = document.getElementById("checkoutItemPreviewContent");
     const game = normalizeGame(account.game);
     let detailsHtml = "";
 
     if(game === "steal an egg"){
-      detailsHtml += detailRow("Username", account.account);
+      detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
       detailsHtml += detailRow("Money", account.money);
       detailsHtml += detailRow("Money/s", account.moneyPerSecond);
       detailsHtml += detailRow("Speed", account.speed);
     } else if(game === "steal a brainrot"){
-      detailsHtml += detailRow("Username", account.account);
+      detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
       detailsHtml += detailRow("Money", account.money);
       detailsHtml += detailRow("Steals", account.steals);
       detailsHtml += detailRow("Rebirth", account.rebirth);
       if(String(account.adminpanel).trim().toLowerCase() === "true") detailsHtml += detailRow("🛠️ Admin Panel", "TRUE");
     } else if(game === "blox fruits"){
-      detailsHtml += detailRow("Username", account.account);
+      detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
       detailsHtml += detailRow("Level", account.level);
       detailsHtml += detailRow("Bounty", account.bounty);
       detailsHtml += detailRow("Fruit", account.fruit);
       detailsHtml += detailRow("Fighting Style", account.fightingStyle);
       detailsHtml += detailRow("Race", account.race);
     } else if(game === "minecraft"){
-      detailsHtml += detailRow("Username", account.account);
+      detailsHtml += detailRow(Stock.item(account)?"Product":"Username", account.account);
       detailsHtml += detailRow("Access", account.mcAccess);
       detailsHtml += detailRow("Platform", account.mcPlatform);
       detailsHtml += detailRow("Rank", account.mcRank);
@@ -1492,7 +1513,7 @@
       ${imageTag}
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
         <span class="game-badge" style="max-width: 100%;">${escapeHTML(account.game)}</span>
-        <span class="available-badge">AVAILABLE</span>
+        ${Stock.item(account)?Stock.badge(account):'<span class="available-badge">AVAILABLE</span>'}
       </div>
       <div style="font-size: 13px; font-weight: 900; color: var(--text); margin-bottom: 10px;">ID: ${escapeHTML(account.id)}</div>
       <div class="details-box" style="margin-bottom: 0;">${detailsHtml}</div>
@@ -1500,7 +1521,7 @@
 
     const isDigital = game === "digital goods";
     document.getElementById("checkoutModal").classList.toggle("digital-checkout", isDigital);
-    if (isDigital && account.product_description?.trim()) {
+    if (isDigital && !Stock.item(account) && account.product_description?.trim()) {
       const section = document.createElement("section");
       section.className = "product-description";
       const title = document.createElement("h3");
@@ -1517,7 +1538,7 @@
     document.getElementById("modeFb").style.display = "none";
     document.getElementById("orderSuccessView").style.display = "none";
     document.getElementById("checkoutModal").style.display = "flex";
-    if (isDigital) previewContainer.closest(".modal-box").scrollTop = 0;
+    if (isDigital||Stock.item(account)) previewContainer.closest(".modal-box").scrollTop = 0;
   }
 
   function closeCheckoutModal() {
@@ -1551,7 +1572,9 @@
   function openImageModal(url) {
     const modal = document.getElementById("imageModal");
     const modalImg = document.getElementById("modalFullImage");
-    modalImg.src = url;
+    const safe=StoreControls.productURL(url)
+    if(!safe)return
+    modalImg.src = safe;
     modal.style.display = "flex";
   }
 
@@ -1563,8 +1586,9 @@
   async function submitOnSiteOrder(event) {
     event.preventDefault();
     const submit = document.getElementById('placeOrderBtn');
-    if (submit.disabled) return;
+    if (submit.disabled||Stock.item(selectedCheckoutItem)&&!Stock.update()) return;
     const payload = {
+      ...(Stock.item(selectedCheckoutItem)?{quantity:Number(field('units').value),unitPrice:selectedCheckoutItem.unitPrice}:{}),
       op:'checkout', item:String(selectedCheckoutItem.id),
       name:document.getElementById('orderBuyerName').value.trim(),
       contact:document.getElementById('orderContact').value.trim(),
@@ -1574,17 +1598,25 @@
     if (checkoutAttempt?.fingerprint !== fingerprint) checkoutAttempt = {fingerprint, request:crypto.randomUUID()};
     let uniqueOrderCode;
     submit.disabled = true;
-    submit.textContent = 'SUBMITTING…';
+    Stock.lock(true);submit.textContent = 'SUBMITTING…';
     try {
-      const result = await Support.call({...payload, request:checkoutAttempt.request});
+      const result = SandboxStore.enabled?await SandboxStore.checkout(payload,checkoutAttempt.request):await Support.call({...payload, request:checkoutAttempt.request});
+      if(!result.code)throw Error('Check order history before retrying.')
       uniqueOrderCode = result.code;
+      if(result.state&&result.state!=='held'||result.expires&&Date.parse(result.expires)<=Date.now()){
+        checkoutAttempt=null;loadAccounts()
+        throw Error('Check order '+result.code+' in your history before paying. This reservation is no longer active.')
+      }
+      if(result.expires)field('holdReceipt').textContent=result.quantity+' units · '+result.total+' · '+result.state+' until '+new Date(result.expires).toLocaleString()
+      field('quantityBox').hidden=true
+      loadAccounts();
       checkoutAttempt = null;
     } catch (err) {
       alert(err.message);
       return;
     } finally {
       submit.disabled = false;
-      submit.textContent = 'SUBMIT ORDER';
+      Stock.lock(false);if(Stock.item(selectedCheckoutItem))Stock.update();submit.textContent = SandboxStore.enabled?'PLACE TEST ORDER':'SUBMIT ORDER';
     }
 
     showToast(`Order created successfully! Code: ${uniqueOrderCode}`, '🎉');
@@ -1627,7 +1659,8 @@
 
   function sortAccounts(list){
     const sorted = [...list];
-    if(currentSort === "default") {
+    if(currentSort==='newest')sorted.sort((a,b)=>(Date.parse(b.date_added||b.listed_at)||0)-(Date.parse(a.date_added||a.listed_at)||0))
+    else if(currentSort === "default") {
       sorted.sort((a,b) => {
         const aFeatured = a.featured ? 1 : 0;
         const bFeatured = b.featured ? 1 : 0;
@@ -1710,26 +1743,26 @@
     let details = "";
 
     if(game === "steal an egg"){
-      details += detailRow("Username", account.account);
+      details += detailRow(Stock.item(account)?"Product":"Username", account.account);
       details += detailRow("Money", account.money);
       details += detailRow("Money/s", account.moneyPerSecond);
       details += detailRow("Speed", account.speed);
     } else if(game === "steal a brainrot"){
-      details += detailRow("Username", account.account);
+      details += detailRow(Stock.item(account)?"Product":"Username", account.account);
       details += detailRow("Money", account.money);
       details += detailRow("Steals", account.steals);
       details += detailRow("Rebirth", account.rebirth);
       if(String(account.adminpanel).trim().toLowerCase() === "true") details += detailRow("🛠️ Admin Panel", "TRUE");
       else if(String(account.adminpanel).trim().toLowerCase() === "false") details += detailRow("🛠️ Admin Panel", "FALSE");
     } else if(game === "blox fruits"){
-      details += detailRow("Username", account.account);
+      details += detailRow(Stock.item(account)?"Product":"Username", account.account);
       details += detailRow("Level", account.level);
       details += detailRow("Bounty", account.bounty);
       details += detailRow("Fruit", account.fruit);
       details += detailRow("Fighting Style", account.fightingStyle);
       details += detailRow("Race", account.race);
     } else if(game === "minecraft"){
-      details += detailRow("Username", account.account);
+      details += detailRow(Stock.item(account)?"Product":"Username", account.account);
       details += detailRow("Access", account.mcAccess);
       details += detailRow("Platform", account.mcPlatform);
       details += detailRow("Rank", account.mcRank);
@@ -1783,19 +1816,19 @@
           ${imageHtml}
           <div class="card-top">
             <span class="game-badge">${safeGame}</span>
-            <div class="card-badges">${featuredBadge}${typeBadge}<span class="available-badge">AVAILABLE</span>${newBadge}</div>
+            <div class="card-badges">${featuredBadge}${typeBadge}${Stock.item(account)?'':'<span class="available-badge">AVAILABLE</span>'}${newBadge}</div>
           </div>
           <div class="account-id-row">
             <span class="account-id-label">ITEM / ACCOUNT ID</span>
           </div>
-          <div class="account-id">${safeId}</div>
+          <div class="account-id">${safeId}</div>${Stock.badge(account)}
           <div class="details-box">${details}</div>
           <div class="price-box">
             <span class="price-label">PRICE</span>
             ${priceHtml}
           </div>
         </div>
-        <button class="buy-btn" data-value="${safeId}" onclick="openCheckoutModal(this.dataset.value)">View details & checkout →</button>
+        <button class="buy-btn" ${Stock.can(account)?'':'disabled'} data-value="${safeId}" onclick="openCheckoutModal(this.dataset.value)">View details & checkout →</button>
       </div>
     `;
   }
@@ -1892,9 +1925,14 @@
   }
 
   async function loadAccounts(){
-    const { data } = await supabaseClient.from('accounts').select('*');
+    if(SandboxStore.enabled){
+      try{await SandboxStore.refresh()}catch{field('tickerText').textContent='Inventory sandbox unavailable or expired. No live checkout.'}
+      return
+    }
+    const [{data}]=await Promise.all([supabaseClient.from('accounts').select('*'),Stock.refresh()]);
     if(data) {
       accounts = data.filter(acc => String(acc.status).toLowerCase() === "available");
+      for(const a of accounts)a.image_url=StoreControls.productURL(a.image_url);
       updateCategoryCounts();
       applyFilters();
       updateLiveClock();
@@ -1904,12 +1942,8 @@
   async function loadLatestVouches() {
     const vouchesGrid = document.getElementById("vouchesGrid");
     try {
-      const { data, error } = await supabaseClient
-        .from('vouches')
-        .select('id,customer_name,game,rating,feedback,status,date_added')
-        .eq('status', 'Approved')
-        .order('date_added', { ascending: false })
-        .limit(4);
+      const {data:rows,error}=await supabaseClient.rpc('kez_reviews')
+      const data=Array.isArray(rows)?rows.slice(0,4):[];
 
       if (error) throw error;
 
@@ -1923,9 +1957,9 @@
           <div>
             <div class="vouch-header">
               <span class="vouch-name">${escapeHTML(v.customer_name)}</span>
-              <span class="vouch-stars">${'★'.repeat(Number(v.rating) || 5)}</span>
+              <span class="vouch-stars">${[1,2,3,4,5].includes(v.rating)?'★'.repeat(v.rating):'Unrated'}</span>
             </div>
-            <div class="vouch-game">${escapeHTML(v.game)}</div>
+            <div class="vouch-game">${escapeHTML(v.game)} ${v.verified?"· Verified purchase":""}</div>
             <div class="vouch-feedback">"${escapeHTML(v.feedback)}"</div>
           </div>
           <div class="vouch-date">${escapeHTML(v.date_added || '')}</div>
@@ -1937,12 +1971,19 @@
     }
   }
 
+  if(SandboxStore.enabled)SandboxStore.init();
   loadAccounts();
   loadLatestVouches();
-  loadSettings();
+  loadSettings();StoreControls.load();
   checkShopAvailability();
   setupVisitorCounter();
 
+  if(storeConfigured){
+    let stockTimer
+    supabaseClient.channel('kez-stock').on('broadcast',{event:'refresh'},()=>{
+      if(!stockTimer)stockTimer=setTimeout(()=>{stockTimer=null;loadAccounts()},1200)
+    }).subscribe()
+  }
   setInterval(updateLiveClock, 1000);
 
   setInterval(() => {
