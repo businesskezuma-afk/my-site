@@ -7,6 +7,11 @@ tests/*
 supabase/*
 !supabase/migrations/
 !supabase/migrations/*.sql
+!supabase/release/
+supabase/release/*
+!supabase/release/bootstrap.sql
+!supabase/release/isolate.sql
+!supabase/release/provider-check.sql
 SUPPORT.md
 AGENTS.md
 AUTH.md
