@@ -34,16 +34,24 @@ test('security Preview blocks failing or missing tests and skips unrelated build
   writeFileSync(suite, "throw Error('should not run')")
   assert.equal(run('preview', 'development'), 0)
   assert.equal(run('production', 'main'), 1)
-  const suites = ['support','inventory','auth','email','release']
+  const suites = ['support','inventory','auth','email','release','private-file']
+  const allowlist = require('node:fs').readFileSync(join(__dirname,'../.vercelignore'),'utf8').split(/\r?\n/)
+  for (const name of suites) assert.ok(allowlist.includes('!tests/'+name+'.test.js'), name)
   for (const name of suites) writeFileSync(join(cwd,'tests',name+'.test.js'),"require('node:test')('pass',()=>{})")
   assert.equal(run('production','main'), 0)
   assert.equal(run('production',''), 1)
   assert.equal(run('production','development'), 1)
   assert.equal(run('preview','feature/security-inventory-integration'), 0)
+  const privateSuite = join(cwd,'tests','private-file.test.js')
+  rmSync(privateSuite)
+  assert.equal(run('preview','feature/security-inventory-integration'), 1)
+  assert.equal(run('production','main'), 1)
+  writeFileSync(privateSuite,"require('node:test')('pass',()=>{})")
   for (const name of suites) {
     const file = join(cwd,'tests',name+'.test.js')
     writeFileSync(file,"throw Error('expected failure')")
     assert.equal(run('production','main'), 1, name)
+    if (name === 'private-file') assert.equal(run('preview','feature/security-inventory-integration'), 1)
     writeFileSync(file,"require('node:test')('pass',()=>{})")
   }
   assert.equal(run('preview', ''), 1)

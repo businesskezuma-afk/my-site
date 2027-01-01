@@ -4,6 +4,7 @@ tests/*
 !tests/auth.test.js
 !tests/email.test.js
 !tests/release.test.js
+!tests/private-file.test.js
 supabase/*
 !supabase/migrations/
 !supabase/migrations/*.sql
