@@ -459,31 +459,37 @@ export default function start(config){
     set('announcementModal','display','none');
   }
 
-  async function checkShopAvailability() {
-    try {
-      const { data } = await supabaseClient
-        .from('settings')
-        .select('value')
-        .eq('key', 'shop_status')
-        .single();
+  let shop, inventory, inventoryRevision=0, settingsRevision=0
+  async function withinDeadline(request){
+    let timer
+    try{
+      return await Promise.race([request,new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error('Store request timed out')),8000)
+      })])
+    }finally{clearTimeout(timer)}
+  }
+  function showAvailability(){
+    const state=inventory===false||shop===false?'unavailable':
+      !inventory?'checking':SandboxStore.enabled?'lab':shop||'checking'
+    publishView('availability',state)
+  }
 
-      const status = data ? data.value : 'online';
-      const badge = 'onlineBadgeContainer';
-      const dot = 'onlineDot';
-      const text = 'onlineText';
-
-      if(status === 'offline' || status === 'Offline & Ready' || status === 'Offline') {
-        set(badge,'style',{color:'#ff5f56',borderColor:'rgba(255,95,92,0.25)',background:'rgba(255,95,92,0.08)'})
-        set(dot,'style',{background:'#ff5f56',boxShadow:'0 0 8px #ff5f56'})
-        set(text,'text','OFFLINE (MESSAGE ONLY)');
-      } else {
-        set(badge,'style',{color:'var(--green-light)',borderColor:'rgba(0,213,100,0.25)',background:'var(--green-soft)'})
-        set(dot,'style',{background:'var(--green-light)',boxShadow:'0 0 8px var(--green-light)'})
-        set(text,'text','ONLINE & READY');
-      }
-    } catch (err) {
-      console.error('Error loading shop status:', err);
+  async function checkShopAvailability(){
+    if(SandboxStore.enabled||!storeConfigured)return
+    const revision=++settingsRevision
+    try{
+      const [status,controls]=await withinDeadline(Promise.all([
+        supabaseClient.from('settings').select('value').eq('key','shop_status').maybeSingle(),
+        StoreControls.load()
+      ]))
+      if(revision!==settingsRevision)return
+      if(status.error||!controls)throw Error('Settings unavailable')
+      shop=['offline','offline & ready'].includes(String(status.data?.value).toLowerCase())?'offline':'online'
+    }catch{
+      if(revision!==settingsRevision)return
+      shop=false
     }
+    showAvailability()
   }
 
   function setupVisitorCounter() {
@@ -763,33 +769,46 @@ export default function start(config){
   }
 
   async function loadAccounts(){
-    if(SandboxStore.enabled){
-      try{await SandboxStore.refresh()}catch{set('tickerText','text','Inventory sandbox unavailable or expired. No live checkout.')}
-      return
+    const revision=++inventoryRevision
+    try{
+      if(SandboxStore.enabled)await withinDeadline(SandboxStore.refresh())
+      else{
+        if(!storeConfigured)throw Error('Store disconnected')
+        const [list,stock]=await withinDeadline(Promise.all([supabaseClient.from('accounts').select('*'),Stock.refresh()]))
+        if(revision!==inventoryRevision)return
+        if(list.error||!Array.isArray(list.data)||!stock)throw Error('Inventory unavailable')
+        accounts=list.data.filter(acc=>String(acc.status).toLowerCase()==='available')
+        for(const a of accounts)a.image_url=StoreControls.productURL(a.image_url)
+        updateCategoryCounts()
+        applyFilters()
+        updateLiveClock()
+      }
+      if(revision!==inventoryRevision)return
+      inventory=true
+    }catch{
+      if(revision!==inventoryRevision)return
+      inventory=false
     }
-    const [{data}]=await Promise.all([supabaseClient.from('accounts').select('*'),Stock.refresh()]);
-    if(data) {
-      accounts = data.filter(acc => String(acc.status).toLowerCase() === "available");
-      for(const a of accounts)a.image_url=StoreControls.productURL(a.image_url);
-      updateCategoryCounts();
-      applyFilters();
-      updateLiveClock();
-    }
+    showAvailability()
+  }
+
+  function retryStore(){
+    loadAccounts()
+    loadLatestVouches()
+    checkShopAvailability()
   }
 
   async function loadLatestVouches(){
     try{
-      const {data,error}=await (config.labSupport?Support.realtime.rpc('kez_lab_reviews'):supabaseClient.rpc('kez_reviews'))
+      const {data,error}=await withinDeadline(config.labSupport?Support.realtime.rpc('kez_lab_reviews'):supabaseClient.rpc('kez_reviews'))
       if(error)throw error
       publishView('vouches',Array.isArray(data)?data.slice(0,4):[])
     }catch{publishView('vouches',false)}
   }
 
   if(SandboxStore.enabled)SandboxStore.init();
-  loadAccounts();
-  loadLatestVouches();
-  loadSettings();StoreControls.load();
-  checkShopAvailability();
+  retryStore()
+  loadSettings()
   setupVisitorCounter();
 
   function connect(){
@@ -801,15 +820,9 @@ export default function start(config){
     const channel=storeConfigured&&supabaseClient.channel('kez-stock').on('broadcast',{event:'refresh'},()=>{
       if(!stockTimer)stockTimer=setTimeout(()=>{stockTimer=null;loadAccounts()},1200)
     }).subscribe()
-    const clock=setInterval(updateLiveClock,1000)
-    const refresh=setInterval(()=>{
-      loadAccounts()
-      loadLatestVouches()
-      checkShopAvailability()
-    },30000)
+    const refresh=setInterval(retryStore,30000)
     const holds=SandboxStore.enabled&&setInterval(SandboxStore.checkPending,5000)
     return ()=>{
-      clearInterval(clock)
       clearInterval(refresh)
       clearInterval(holds)
       clearTimeout(stockTimer)
@@ -821,7 +834,7 @@ export default function start(config){
   }
 
   return {
-    connect,
+    connect,retryStore,
     recoveryClient:supabaseClient,
     shopServices:{Activity,Stock,Support,SandboxStore},selectSuggestion,
     closeAuthModal,

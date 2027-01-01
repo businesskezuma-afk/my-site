@@ -6,7 +6,7 @@ export default function LatestReviews(){
   const rows=useStoreView('vouches',null)
   return <div id="vouchesGrid" className="vouches-grid">
     {!rows?.length?<div style={{color:rows===false?'#ff5f56':'var(--muted)',fontSize:11,gridColumn:'1/-1',textAlign:'center',padding:20}}>
-      {rows===null?'Loading vouches...':rows===false?'Error loading vouches.':'No vouches available yet.'}
+      {rows===null?'Loading vouches...':rows===false?'Reviews are temporarily unavailable. Please try again later.':'No vouches available yet.'}
     </div>:rows.map(v=><div key={v.id} className="vouch-card">
       <div>
         <div className="vouch-header">

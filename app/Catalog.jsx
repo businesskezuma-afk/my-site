@@ -75,6 +75,13 @@ function Card({product}) {
 export function Catalog() {
   const services=useServices()
   const {products,page,total}=useStoreView('catalog',{products:null,page:1,total:0})
+  const state=useStoreView('availability','checking')
+  if(state==='checking')return <div className="empty-state" role="status">Checking inventory...</div>
+  if(state==='unavailable')return <div className="empty-state" role="status">
+    <div className="empty-state-title">Inventory temporarily unavailable</div>
+    <p>We couldn't load the listings. Please try again in a moment.</p>
+    <button className="btn primary" onClick={()=>services.retryStore()}>Retry</button>
+  </div>
   const pages=[...new Set([1,page-1,page,page+1,total])].filter(n=>n>0&&n<=total)
   return <>
     <div id="accountGrid" className="account-grid">

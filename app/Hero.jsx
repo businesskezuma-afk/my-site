@@ -1,5 +1,11 @@
+'use client'
+import {useStoreView} from './useStoreView'
 import {Control} from './Control'
 export default function Hero() {
+  const state=useStoreView('availability','checking')
+  const labels={checking:'CHECKING STATUS',unavailable:'TEMPORARILY UNAVAILABLE',offline:'OFFLINE (MESSAGE ONLY)',online:'ONLINE & READY',lab:'TEST STORE'}
+  const live=state!=='checking' && state!=='unavailable'
+  const color=state==='checking'?'#ffd580':state==='offline'||!live?'#ff938c':null
   return (
 <div className="hero-showcase">
   <div className="header">
@@ -8,15 +14,16 @@ export default function Hero() {
     <p>Find available Roblox, Minecraft, and Digital Accounts quickly and easily.</p>
     <a className="hero-cta" href="#catalog">Browse marketplace →</a>
     <div className="status-badges-row">
-      <Control as="div" id="onlineBadgeContainer" className="online-badge">
-        <Control as="span" id="onlineDot" className="online-dot"></Control>
-        <Control as="span" id="onlineText">ONLINE & READY</Control>
-      </Control>
-      <div className="live-status">
+      <div id="onlineBadgeContainer" className="online-badge" role="status"
+        style={color?{color,borderColor:color+'55',background:color+'12'}:undefined}>
+        <span id="onlineDot" className="online-dot" style={color?{background:color,boxShadow:'none',animation:'none'}:undefined}/>
+        <span id="onlineText">{labels[state]}</span>
+      </div>
+      {live && <div className="live-status">
         <span className="live-dot"></span>
         <span>LIVE INVENTORY</span>
         <span className="live-time">• UPDATED <Control as="span" id="updateTime">--:--:--</Control></span>
-      </div>
+      </div>}
     </div>
   </div>
   <div className="hero-banner-card">

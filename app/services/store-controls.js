@@ -42,9 +42,10 @@ export function createStoreControls(services){
      if(error)throw error
      render(data)
      if(registered('cfgStatus'))set(status,'text','Current revision '+version)
+     return true
    }catch{
      if(registered('cfgStatus'))set(status,'text','Settings unavailable. Check staff access and migration.')
-     else if(services.storeConfigured)set('tickerText','text','Unable to refresh store settings. Confirm payment details with support.')
+     return false
    }
  }
  async function save(event){

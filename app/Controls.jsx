@@ -41,10 +41,12 @@ export function CatalogControls() {
     document.addEventListener('click',dismiss)
     return ()=>document.removeEventListener('click',dismiss)
   },[])
+  const availability=useStoreView('availability','checking')
   const suggestions=useStoreView('suggestions',[])
   const services=useServices()
   return <>
-  <div className="catalog-heading" id="catalog"><h2>Browse listings</h2><span>Live inventory</span></div>
+  <div className="catalog-heading" id="catalog"><h2>Browse listings</h2>{!['checking','unavailable'].includes(availability)&&<span>Live inventory</span>}</div>
+  {['checking','unavailable'].includes(availability)?null:<>
   <div className="search-section">
     <div className="search-row">
       <div className="search-box">
@@ -87,6 +89,7 @@ export function CatalogControls() {
       </div>
     </div>
   </div>
+  </>}
   </>
 }
 

@@ -20,13 +20,15 @@ export function createStock(services){
    return valid
  }
  async function refresh(){
-   const {data}=await services.supabaseClient.rpc('kez_stock')
-   rows=new Map((Array.isArray(data)?data:[]).map(r=>[String(r.product),r]))
+   const {data,error}=await services.supabaseClient.rpc('kez_stock')
+   if(error||!Array.isArray(data))return false
+   rows=new Map(data.map(r=>[String(r.product),r]))
    const selected=services.selectedCheckoutItem
    if(item(selected)&&read('checkoutModal').display==='flex'){
      set('liveBadge','stock',status(selected))
      if(read('orderSuccessView').display!=='block')update()
    }
+   return true
  }
  function open(a){
    set('liveBadge','stock',null)

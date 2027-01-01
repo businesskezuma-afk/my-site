@@ -18,7 +18,7 @@ export const useServices=()=>useContext(Services)
 
 async function start(page){
   const [module,response]=await Promise.all([
-    routes[page](),fetch('/api/browser-config',{cache:'no-store'})
+    routes[page](),fetch('/api/browser-config',{cache:'no-store',signal:AbortSignal.timeout?.(10000)})
   ])
   if(response.headers.get('X-KEZ-Maintenance')==='1')return null
   if(!response.ok)throw Error('Configuration unavailable')
@@ -82,6 +82,11 @@ export default function Runtime({children,page='home'}){
     starts.get(page).then(value=>{if(mounted){if(value===null)setPaused(true);else setServices(value)}},()=>{if(mounted)setFailed(true)})
     return ()=>{mounted=false}
   },[page])
+  if(failed)return <main role="alert" style={{padding:'12vh 6vw',textAlign:'center'}}>
+    <h1>Store temporarily unavailable</h1>
+    <p>We couldn't connect to the store. Please try again in a moment.</p>
+    <button className="btn primary" onClick={()=>location.reload()}>Retry</button>
+  </main>
   if(paused)return <main role="status" style={{padding:'12vh 6vw',background:'#091310',color:'white',minHeight:'100vh'}}>
     <h1 style={{color:'#69dbb1'}}>Scheduled maintenance</h1>
     <p>{messages.paused} Check your order history before retrying a payment.</p>
@@ -94,6 +99,5 @@ export default function Runtime({children,page='home'}){
     {warning&&<div role="alert" style={{position:'fixed',inset:'12px 12px auto',padding:16,zIndex:2147483647,background:'#09241c',color:'white'}}>
       {warning} <button className="btn" onClick={()=>setWarning('')}>Dismiss</button>
     </div>}
-    {failed&&<div role="alert">Page could not load. <button onClick={()=>location.reload()}>Retry</button></div>}
   </Services.Provider>
 }
