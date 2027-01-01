@@ -34,7 +34,7 @@ test('security Preview blocks failing or missing tests and skips unrelated build
   writeFileSync(suite, "throw Error('should not run')")
   assert.equal(run('preview', 'development'), 0)
   assert.equal(run('production', 'main'), 1)
-  const suites = ['support','inventory','auth','email','release','private-file']
+  const suites = ['support','inventory','auth','email','release','private-file','stock-stream']
   const allowlist = require('node:fs').readFileSync(join(__dirname,'../.vercelignore'),'utf8').split(/\r?\n/)
   for (const name of suites) assert.ok(allowlist.includes('!tests/'+name+'.test.js'), name)
   for (const name of suites) writeFileSync(join(cwd,'tests',name+'.test.js'),"require('node:test')('pass',()=>{})")

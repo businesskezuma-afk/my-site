@@ -28,8 +28,29 @@ async function run(){
  assert.deepEqual(await q('select contact,minutes from pg_temp.controls'),[{contact:'sandbox.test',minutes:15}])
  await q('rollback')
  console.log('Stored settings preserved')
- const channel=api.channel('kez-stock').on('broadcast',{event:'refresh'},()=>hits++)
- await new Promise((ok,fail)=>channel.subscribe(s=>{if(s==='SUBSCRIBED')ok();if(['TIMED_OUT','CHANNEL_ERROR','CLOSED'].includes(s))fail(Error(s))}))
+ const {watchStock}=await import('../app/services/stock-stream.mjs')
+ let online=false,connections=0,failures=0
+ const connected=async n=>{
+   for(let i=0;i<180;i++){
+     if(online&&connections>=n)return
+     await wait(250)
+   }
+   throw Error('Stock subscription unavailable. Keep workers stopped.')
+ }
+ const stop=watchStock(api,()=>hits++,ready=>{
+   online=ready
+   if(ready)connections++
+   else failures++
+ })
+ try{
+ await connected(1)
+ if(process.env.KEZ_TEST_REJOIN==='1'){
+   const initial=connections
+   await api.getChannels()[0].unsubscribe()
+   await connected(initial+1)
+   assert.equal(api.getChannels().length,1)
+   console.log('Automatic reconnect PASS',connections,failures)
+ }
  let ready=false
  for(let n=0;n<12;n++){
   try{
@@ -41,6 +62,9 @@ async function run(){
   await wait(3000)
  }
  assert(ready,'Realtime partition unavailable. Keep workers stopped.')
+ assert(online)
+ const generation=connections
+ hits=0
  const prior=warnings
  await q("begin; create temp table moves (like stock_private.moves) on commit drop; create trigger activity_stock after insert on moves for each row execute function activity_private.emit_event()")
  await q("insert into pg_temp.moves(id,product,kind,units,before_total,after_total,before_held,after_held,actor,at_time) values(1,'dr-'||gen_random_uuid()::text,'reserve',1,12,12,0,1,'sandbox',now())")
@@ -48,8 +72,10 @@ async function run(){
  await q('commit')
  for(let i=0;i<60&&!hits;i++)await wait(250)
  await wait(800)
+ assert(online&&connections===generation,'Connection changed during probe')
  assert.equal(hits,1)
  console.log('Stock trigger delivery PASS, refreshes',hits,'trigger warnings',warnings-prior)
+ }finally{await stop()}
  }finally{await db.query('rollback').catch(()=>{});await db.end();await api.removeAllChannels();api.realtime.disconnect()}
 }
 run().then(()=>process.exit(0)).catch(e=>{console.error(e.code,e.message.slice(0,120));process.exit(1)})

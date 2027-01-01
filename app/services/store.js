@@ -6,6 +6,7 @@ import {createClient} from '@supabase/supabase-js'
 import {createBackend} from './backend'
 import {createActivity} from './activity'
 import {createStock} from './stock'
+import {watchStock} from './stock-stream.mjs'
 import {createSandboxStore} from './sandbox-store'
 import {createStoreControls} from './store-controls'
 import {createSupport} from './support-client'
@@ -468,10 +469,11 @@ export default function start(config){
       })])
     }finally{clearTimeout(timer)}
   }
+  let streamReady
   function showAvailability(){
     const state=inventory===false||shop===false?'unavailable':
       !inventory?'checking':SandboxStore.enabled?'lab':shop||'checking'
-    publishView('availability',state)
+    publishView('availability',state==='online' && streamReady!==true ? (streamReady===false?'polling':'checking') : state)
   }
 
   async function checkShopAvailability(){
@@ -817,16 +819,16 @@ export default function start(config){
       if(event==='TOKEN_REFRESHED')setTimeout(verifyCustomer,0)
     })
     let stockTimer
-    const channel=storeConfigured&&supabaseClient.channel('kez-stock').on('broadcast',{event:'refresh'},()=>{
+    const stopStock=storeConfigured&&watchStock(supabaseClient,()=>{
       if(!stockTimer)stockTimer=setTimeout(()=>{stockTimer=null;loadAccounts()},1200)
-    }).subscribe()
+    },ready=>{streamReady=ready;showAvailability()})
     const refresh=setInterval(retryStore,30000)
     const holds=SandboxStore.enabled&&setInterval(SandboxStore.checkPending,5000)
     return ()=>{
       clearInterval(refresh)
       clearInterval(holds)
       clearTimeout(stockTimer)
-      if(channel)supabaseClient.removeChannel(channel)
+      if(stopStock)stopStock()
       subscription.unsubscribe()
       Activity.stop()
       Support.stop()

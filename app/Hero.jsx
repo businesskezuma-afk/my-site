@@ -3,9 +3,9 @@ import {useStoreView} from './useStoreView'
 import {Control} from './Control'
 export default function Hero() {
   const state=useStoreView('availability','checking')
-  const labels={checking:'CHECKING STATUS',unavailable:'TEMPORARILY UNAVAILABLE',offline:'OFFLINE (MESSAGE ONLY)',online:'ONLINE & READY',lab:'TEST STORE'}
-  const live=state!=='checking' && state!=='unavailable'
-  const color=state==='checking'?'#ffd580':state==='offline'||!live?'#ff938c':null
+  const labels={checking:'CHECKING STATUS',polling:'RECONNECTING · PERIODIC REFRESH',unavailable:'TEMPORARILY UNAVAILABLE',offline:'OFFLINE (MESSAGE ONLY)',online:'ONLINE & READY',lab:'TEST STORE'}
+  const live=state==='online'||state==='lab'
+  const color=state==='checking'||state==='polling'?'#ffd580':!live?'#ff938c':null
   return (
 <div className="hero-showcase">
   <div className="header">
