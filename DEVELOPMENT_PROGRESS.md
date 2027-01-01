@@ -104,3 +104,11 @@ The scheduler migration requires pg_cron support and migration-owner permissions
 The encrypted backup was rehearsed only in disposable local PostgreSQL. Restored legacy price values were text. Order, customer, Auth, product and review values were preserved. The local server has no pg_cron build. Only loopback rehearsals on hosts without that extension may set kez.local_rehearsal to on in the migration session. That skips installation and requires a separate timer test. Never use the setting for a hosted migration.
 
 For a fresh disposable cluster run psql -X -f tests/stock-scheduler.sql with psql 16 or later. The integration CI job adds -v with_cron=1 on a separate Linux cluster, replays the schedule migration and waits for a real worker tick using synthetic records only. Neither test should run on a shared database. A Vercel Preview build does not apply database migrations.
+
+## Sandbox recovery and route checks
+
+For schema-only sandbox restores, set LOCAL kez.sandbox_restore to 'on' inside the restore transaction and include supabase/sandbox/recover-controls.sql before commit. This seeds test-only settings if empty. Never use the seed on a live database.
+
+Before scheduling jobs, run scripts/sandbox-ready.cjs with the sandbox ref argument, the CLI key list as JSON on stdin, and the verified pooler PG environment including PGSSLROOTCERT. Use the rehearsal tools installation of pg via NODE_PATH. For a fresh disposable target, set KEZ_DISPOSABLE_REF only after checking its identity. The check opens a Realtime subscription, retries rollback-only database probes, and requires one refresh from a temporary moves table using the actual stock trigger function. On failure leave workers stopped. No managed partitions are created manually.
+
+The development sandbox preserved its revision and delivered one stock refresh without warnings. Empty and repeated restores were exercised on a temporary controls table. A fresh project cold start was not repeated. After building, run node tests/route-smoke.cjs with Edge installed to check both static URL forms offline.

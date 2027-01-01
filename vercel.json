@@ -1,5 +1,12 @@
 {
   "framework": null,
   "outputDirectory": "out",
-  "buildCommand": "node lib/preview-authorization.cjs"
+  "buildCommand": "node lib/preview-authorization.cjs",
+  "rewrites": [
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin-chat", "destination": "/admin-chat.html" },
+    { "source": "/reviews", "destination": "/reviews.html" },
+    { "source": "/vouch", "destination": "/vouch.html" },
+    { "source": "/recovery", "destination": "/recovery.html" }
+  ]
 }
