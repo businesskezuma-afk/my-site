@@ -1,5 +1,6 @@
 'use client'
 
+import {chatText} from '../services/chat-text.mjs'
 import { useServices } from '../Runtime'
 import {useContext,useEffect,useRef,useState} from 'react'
 import {Ready} from '../Runtime'
@@ -16,7 +17,7 @@ function Messages({snapshot}) {
   return <div ref={area} id="chatMessagesArea" className="chat-messages" role="log">
     {!posts.length && <div className="empty-chat">{snapshot?'No messages yet.':'Select a conversation.'}</div>}
     {posts.map(post=><div key={post.seq} className={'msg-bubble '+(post.actor==='admin'?'admin':'customer')}>
-      <strong className="support-label">{labels[post.actor]||'Support'}</strong>{post.body}
+      <strong className="support-label">{labels[post.actor]||'Support'}</strong>{chatText(post)}
     </div>)}
   </div>
 }

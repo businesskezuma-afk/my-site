@@ -1,4 +1,5 @@
 'use client'
+import {chatText} from './services/chat-text.mjs'
 import {Control,useField} from './Control'
 
 import {useLayoutEffect,useRef} from 'react'
@@ -21,16 +22,16 @@ export default function SupportWidget() {
   </div>
   <div className="support-tools">
     <Control as="button" id="askHuman" onClick={()=>support.send('human')}>Talk to a person</Control><Control as="a" stateKey="contactLink" data-store-contact href="https://www.facebook.com/mark.bnsacc1" target="_blank" rel="noopener noreferrer">Facebook</Control>
-    <span>AI support · English / Tagalog / Taglish. Recent messages may go to OpenAI. Never share passwords, OTPs or payment details.</span>
+    <span>AI support · Replies in English. Recent messages may go to OpenAI. Never share passwords, OTPs or payment details.</span>
   </div>
   {support?.outage&&<div>{['Offline','HTTP only','Online'].map(mode=><button key={mode} type="button" onClick={()=>support.connect(mode)}>{mode}</button>)}</div>}
   <div ref={area} className="chat-body" id="chatBodyContainer" role="log">
     {!help&&posts?.length?posts.map(m=><div key={m.seq} className={'chat-agent-msg'+(m.actor==='customer'?' mine':'')}>
-      <strong className="support-label">{labels[m.actor]||'Support'}</strong>{m.body}
-    </div>):<div className="chat-agent-msg">{help||(posts?'Hi! Kumusta? Ask about checkout or send your ORD- code from this browser. For older orders, ask an agent.':'Hi! Kumusta? Send an ORD- code from your checkout browser or ask about the store.')}</div>}
+      <strong className="support-label">{labels[m.actor]||'Support'}</strong>{chatText(m)}
+    </div>):<div className="chat-agent-msg">{help||(posts?'Hi! Ask about checkout or send your ORD- code from this browser. For older orders, ask an agent.':'Hi! Send an ORD- code from your checkout browser or ask about the store.')}</div>}
   </div>
   <div className="support-tools" id="quickHelp">
-    {['How to buy','Order status','Paano magbayad?'].map((title,i)=><button type="button" key={title} disabled={busy} onClick={()=>support.quick(i,title)}>{title}</button>)}
+    {['How to buy','Order status','How to pay'].map((title,i)=><button type="button" key={title} disabled={busy} onClick={()=>support.quick(i,title)}>{title}</button>)}
   </div>
   <div className="support-status"><Control as="span" id="supportNotice" role="status"></Control><Control as="button" id="supportRetry" onClick={()=>support.retry()} hidden>Retry</Control></div>
   <div className="chat-footer">

@@ -10,7 +10,7 @@ export default function StaffLogin() {
       <div className="login-box">
         <Control as="div" id="staffPassword">
         <h2>ADMIN LOGIN</h2>
-        <p>{services?.lab?'Inventory sandbox · Test staff only':'I-type ang iyong Supabase admin account credentials'}</p>
+        <p>{services?.lab?'Inventory sandbox · Test staff only':'Sign in with your Supabase admin email and password.'}</p>
         <form onSubmit={event => { services.handleLogin(event) }}>
           <Control as="input" type="email" id="adminEmail" className="form-control" placeholder="Admin Email" style={{marginBottom: "12px"}} required />
           <Control as="input" type="password" id="adminPassword" className="form-control" placeholder="Password" style={{marginBottom: "18px"}} required />

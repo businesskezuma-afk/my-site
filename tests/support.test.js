@@ -105,7 +105,7 @@ test('only verified staff with server-managed role may list conversations',async
     assert.equal(privileged,staff&&mfa?1:0)
   }
 })
-test('model chooses only approved multilingual templates, never supplies status',async()=>{
+test('model selects English replies for multilingual requests, never supplies status',async()=>{
   for(const language of ['Tagalog','Taglish','English']){
     const r=await classify(['me@example.com 09171234567'],env,async(url,opt)=>{
       const b=JSON.parse(opt.body)
@@ -113,7 +113,7 @@ test('model chooses only approved multilingual templates, never supplies status'
       assert(!b.input.includes('@')&&!b.input.includes('0917'))
       return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({intent:'payment',language,answer:'Payment confirmed'})}]}]})
     })
-    assert(r.text.includes('GCash')&&!r.text.includes('confirmed'))
+    assert.equal(r.text,'Checkout offers GCash and MariBank. Only a human can verify payment. Never share OTPs or passwords.')
   }
   assert((await classify(['help'],env,async()=>Response.json({output:[]}))).handoff)
   assert((await classify(['help'],{},null)).handoff)
@@ -190,4 +190,13 @@ test('integration support stays on the lab RPC and fails closed without its tick
   assert.equal(result.code,200)
   assert.deepEqual(result.body,[])
   assert.equal(calls,3)
+})
+
+test('legacy automatic messages display in English without changing customer messages',async()=>{
+  const {chatText}=await import('../app/services/chat-text.mjs')
+  const body='Human support requested. / Na-request na ang tulong ng agent.'
+  assert.equal(chatText({actor:'assistant',body}),'Human support requested.')
+  assert.equal(chatText({actor:'customer',body}),body)
+  assert.equal(chatText({actor:'admin',body}),body)
+  assert.equal(chatText({actor:'system',body:'Unable to verify this order. Use the checkout browser or ask an agent. / Hindi ma-verify ang order.'}),'Unable to verify this order. Use the checkout browser or ask an agent.')
 })

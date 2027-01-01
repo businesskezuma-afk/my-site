@@ -160,7 +160,7 @@ export function createSupport(services){
     set(box,'display','flex')
     if(offline){
       set(note,'text','Preview · Quick help only. Live chat is not connected.')
-      set('conversation','help','Hi! Kumusta? Choose a topic below or contact a person on Facebook.')
+      set('conversation','help','Hi! Choose a topic below or contact a person on Facebook.')
       return
     }
     if(!pending)set(note,'text','Connecting…')
@@ -173,7 +173,7 @@ export function createSupport(services){
       const help=[
         'Choose a listing → View details & checkout → On-site checkout or Facebook.',
         'In connected chat, send your ORD- code from the checkout browser. For older orders, contact an agent.',
-        'Piliin ang GCash o MariBank sa checkout. Sa agent lang ipa-verify ang bayad. Huwag magbigay ng OTP.'
+        'Choose GCash or MariBank at checkout. Only staff can verify your payment. Never share a one-time code.'
       ]
       set('conversation','topics',help)
       if(offline){
