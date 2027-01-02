@@ -8,6 +8,7 @@ import StaffLogin from './StaffLogin'
 import Recovery from '../Recovery'
 import Overview from './Overview'
 import Settings from './Settings'
+import Robux from './Robux'
 import OrderManagement from './OrderManagement'
 import ProductEditor from './ProductEditor'
 import Moderation from './Moderation'
@@ -22,6 +23,7 @@ export default function AdminDashboard() {
       {lab?<LabPanel/>:<>
       <Overview />
       <Settings />
+      <Robux client={services?.recoveryClient}/>
       <OrderManagement /></>}
       <Recovery admin client={services?.recoveryClient}/>
       <ProductEditor />

@@ -6,6 +6,7 @@ import { useServices } from './Runtime'
 import { useStoreView } from './useStoreView'
 
 const fields = {
+  'robux via username': [],
   'steal an egg': [['Money','money'],['Money/s','moneyPerSecond'],['Speed','speed']],
   'steal a brainrot': [['Money','money'],['Steals','steals'],['Rebirth','rebirth']],
   'blox fruits': [['Level','level'],['Bounty','bounty'],['Fruit','fruit'],['Fighting Style','fightingStyle'],['Race','race']],
@@ -68,7 +69,7 @@ function Card({product}) {
         </div> : <span className="price-value">{price}</span>}
       </div>
     </div>
-    <button className="buy-btn" disabled={!available} data-value={a.id} onClick={()=>services.openCheckoutModal(a.id)}>View details &amp; checkout →</button>
+    <button className="buy-btn" disabled={!available} data-value={a.id} onClick={()=>services.openCheckoutModal(a.id)}>{!available&&product.game==='robux via username'?'Unavailable':'View details & checkout →'}</button>
   </div>
 }
 

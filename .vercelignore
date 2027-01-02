@@ -1,4 +1,5 @@
 tests/*
+!tests/robux.test.mjs
 !tests/support.test.js
 !tests/inventory.test.js
 !tests/auth.test.js

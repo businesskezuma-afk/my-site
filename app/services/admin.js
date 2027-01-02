@@ -308,8 +308,9 @@ export default function start(config){
         const {data,error} = lab ? {data:await SandboxStore.manage('list')} :
           await supabaseClient.from('accounts').select('*').order('id',{ascending:false})
         if(error)throw error
-        if(data && !lab)await Inventory.load(data)
-        publishInventory({rows:data||[],lab})
+        const editable=(data||[]).filter(row=>!String(row.id).startsWith('RBX-USER-'))
+        if(data && !lab)await Inventory.load(editable)
+        publishInventory({rows:editable,lab})
       } catch {
         publishInventory({rows:[],error:true})
       }

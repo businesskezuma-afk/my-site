@@ -14,6 +14,7 @@ export default function Checkout() {
   const {options=['GCash','MariBank']}=useField('payments')
   const report=useField('reportTest'),release=useField('releaseTest')
   const mode = useStoreView('checkoutMode','onsite')
+  const robux=useStoreView('overview',null)?.game==='robux via username'
   return <>
 <Control as="div" id="checkoutModal" className="modal-overlay">
   <Control as="div" id="checkoutBox" className="modal-box" style={{maxWidth: '820px', width: '95%'}}>
@@ -38,14 +39,14 @@ export default function Checkout() {
 <button type="button" aria-label="Increase quantity" onClick={event => { services.shopServices.Stock.step(1) }}>+</button></div>
 <Control as="div" id="qtySummary" aria-live="polite"></Control></Control><div className="checkout-tabs">
           <button className={mode==="onsite"?"checkout-tab-btn active":"checkout-tab-btn"} id="tabOnSite" onClick={event => { services.switchCheckoutMode('onsite') }}>🛒 On-Site Checkout</button>
-          <Control as="button" className={mode==="fb"?"checkout-tab-btn active":"checkout-tab-btn"} id="tabFb" onClick={event => { services.switchCheckoutMode('fb') }}>💬 Order via Facebook</Control>
+          {!robux&&<Control as="button" className={mode==="fb"?"checkout-tab-btn active":"checkout-tab-btn"} id="tabFb" onClick={event => { services.switchCheckoutMode('fb') }}>💬 Order via Facebook</Control>}
         </div>
 
         <div id="modeOnSite" style={{display:mode==="onsite"?"block":"none"}}>
           <Control as="form" id="onSiteOrderForm" onSubmit={event => { services.submitOnSiteOrder(event) }}>
             <div className="checkout-form-group">
-              <label>Your Name / Facebook Name</label>
-              <Control as="input" type="text" id="orderBuyerName" className="checkout-input" placeholder="e.g. Juan Dela Cruz" autoComplete="off" required />
+              <label htmlFor="orderBuyerName">{robux?'Roblox username (never enter your password)':'Your Name / Facebook Name'}</label>
+              <Control as="input" type="text" id="orderBuyerName" className="checkout-input" pattern={robux?'[a-zA-Z0-9_]{3,20}':undefined} placeholder={robux?'Roblox username':'e.g. Juan Dela Cruz'} autoComplete="off" required />
             </div>
             <div className="checkout-form-group">
               <label>Contact Info (Messenger Link or Email/Phone No.)</label>

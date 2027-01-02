@@ -1,9 +1,14 @@
 import {read,set} from './fields.js'
+import {isRobux} from './robux.mjs'
 export function createStock(services){
 
- let rows=new Map(),busy=false
+ let rows=new Map(),busy=false,version=0
  const item=a=>String(a?.listing_type||'').trim().toLowerCase()==='item'
- const get=a=>rows.get(String(a.id))
+ const get=a=>{
+   const row=rows.get(String(a.id))
+   if(isRobux(a)&&!(row?.deadline>Date.now()))return undefined
+   return row
+ }
  const can=a=>!item(a)||get(a)?.available>0
  function status(a){
    const b=get(a)
@@ -20,15 +25,44 @@ export function createStock(services){
    return valid
  }
  async function refresh(){
+   const revision=++version
+   const start=Date.now()
    const {data,error}=await services.supabaseClient.rpc('kez_stock')
    if(error||!Array.isArray(data))return false
-   rows=new Map(data.map(r=>[String(r.product),r]))
+   const next=new Map(data.map(r=>[String(r.product),r]))
+   if(data.some(row=>String(row.product).startsWith('RBX-USER-'))){
+     const quotes=await Promise.resolve(services.supabaseClient.rpc('kez_robux_stock')).catch(()=>null)
+     if(!quotes?.error&&Array.isArray(quotes?.data))for(const q of quotes.data){
+       const row=next.get(q.product)
+       if(row&&q.ttl_ms>0&&q.ttl_ms<=300000){
+         row.deadline=start+q.ttl_ms
+         row.available=Math.min(row.available,q.available)
+         row.low=row.available<=2
+       }
+     }
+   }
+   if(revision!==version)return false
+   rows=next
+   syncCheckout()
+   return true
+ }
+ function syncCheckout(){
    const selected=services.selectedCheckoutItem
    if(item(selected)&&read('checkoutModal').display==='flex'){
      set('liveBadge','stock',status(selected))
      if(read('orderSuccessView').display!=='block')update()
    }
-   return true
+ }
+ function expire(){
+   let changed=false
+   for(const row of rows.values()){
+     if(row.deadline&&row.deadline<=Date.now()){
+       delete row.deadline
+       changed=true
+     }
+   }
+   if(changed)syncCheckout()
+   return changed
  }
  function open(a){
    set('liveBadge','stock',null)
@@ -52,5 +86,5 @@ export function createStock(services){
      if(read('orderSuccessView').display!=='block')update()
    }
  }
- return {status,sample,can,step,open,update,item,refresh,lock:v=>{busy=v}}
+ return {status,sample,can,step,open,update,item,refresh,expire,lock:v=>{busy=v}}
 }

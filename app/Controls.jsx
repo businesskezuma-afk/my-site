@@ -70,6 +70,7 @@ export function CatalogControls() {
       <button className={'category-btn'+(category==='steal a brainrot'?' active':'')} onClick={()=>services.selectCategory('steal a brainrot')}>STEAL A BRAINROT (<Control as="span" id="countBrainrot">0</Control>)</button>
       <button className={'category-btn'+(category==='blox fruits'?' active':'')} onClick={()=>services.selectCategory('blox fruits')}>BLOX FRUITS (<Control as="span" id="countBlox">0</Control>)</button>
       <button className={'category-btn'+(category==='minecraft'?' active':'')} onClick={()=>services.selectCategory('minecraft')}>MINECRAFT (<Control as="span" id="countMinecraft">0</Control>)</button>
+      <button className={'category-btn'+(category==='robux via username'?' active':'')} onClick={()=>services.selectCategory('robux via username')}>ROBUX VIA USERNAME (<Control as="span" id="countRobux">0</Control>)</button>
       <button className={'category-btn'+(category==='digital goods'?' active':'')} onClick={()=>services.selectCategory('digital goods')}>DIGITAL GOODS (<Control as="span" id="countDigital">0</Control>)</button>
     </div>
 

@@ -513,7 +513,7 @@ export default function start(config){
 
   function openCheckoutModal(itemId) {
     const account = accounts.find(a => String(a.id) === String(itemId));
-    if(!account) return;
+    if(!account||!Stock.can(account)) return;
 
     selectedCheckoutItem = { listing_type:account.listing_type,unitPrice:Number(account.price),id: account.id, price: formatPrice(account.price), game: account.game };
     set("checkoutItemId",'text',account.id);
@@ -587,6 +587,7 @@ export default function start(config){
       loadAccounts();
       checkoutAttempt = null;
     } catch (err) {
+      if(selectedCheckoutItem?.game==='Robux Via Username')loadAccounts()
       alert(err.message);
       return;
     } finally {
@@ -630,6 +631,7 @@ export default function start(config){
     if(currentSort==='newest')sorted.sort((a,b)=>(Date.parse(b.date_added||b.listed_at)||0)-(Date.parse(a.date_added||a.listed_at)||0))
     else if(currentSort === "default") {
       sorted.sort((a,b) => {
+        if(currentCategory==='robux via username')return Number(a.price)-Number(b.price)
         const aFeatured = a.featured ? 1 : 0;
         const bFeatured = b.featured ? 1 : 0;
         return bFeatured - aFeatured;
@@ -722,6 +724,7 @@ export default function start(config){
   }
 
   function updateCategoryCounts() {
+    set('countRobux','text',accounts.filter(a=>normalizeGame(a.game)==='robux via username').length)
     set("countAll",'text',accounts.length);
     set("countEgg",'text',accounts.filter(a => normalizeGame(a.game) === "steal an egg").length);
     set("countBrainrot",'text',accounts.filter(a => normalizeGame(a.game) === "steal a brainrot").length);
@@ -823,9 +826,11 @@ export default function start(config){
       if(!stockTimer)stockTimer=setTimeout(()=>{stockTimer=null;loadAccounts()},1200)
     },ready=>{streamReady=ready;showAvailability()})
     const refresh=setInterval(retryStore,30000)
+    const expiry=setInterval(()=>{if(Stock.expire())renderAccounts()},1000)
     const holds=SandboxStore.enabled&&setInterval(SandboxStore.checkPending,5000)
     return ()=>{
       clearInterval(refresh)
+      clearInterval(expiry)
       clearInterval(holds)
       clearTimeout(stockTimer)
       if(stopStock)stopStock()
