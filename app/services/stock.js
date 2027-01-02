@@ -6,7 +6,7 @@ export function createStock(services){
  const item=a=>String(a?.listing_type||'').trim().toLowerCase()==='item'
  const get=a=>{
    const row=rows.get(String(a.id))
-   if(isRobux(a)&&!(row?.deadline>Date.now()))return undefined
+   if(isRobux(a)&&row?.available!==0&&!(row?.deadline>Date.now()))return undefined
    return row
  }
  const can=a=>!item(a)||get(a)?.available>0

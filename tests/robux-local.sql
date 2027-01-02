@@ -8,6 +8,10 @@ create table public.accounts(id text primary key, game text, account text,listin
 create table public.orders(item_id text,game text,customer_name text);
 \i stock-fixture.sql
 \i robux.sql
+update stock_private.balance set total=1 where product='RBX-USER-100';
+\i robux-sync.sql
+\i robux-sync.sql
+\i robux-sync-check.sql
 set fixture.staff='no';
 do $$
 declare pid text:='RBX-USER-100'; refused boolean;
